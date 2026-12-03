@@ -20,7 +20,9 @@ Author / credit: **Miauwware (pookie)** — "Made with love by Miauwware (pookie
    remembered ("Remember window position" can turn the position part off).
 2. Every panel follows the window size; the **appearance grids** (Items, Sets, Custom Sets, and other
    addons' tabs built on Blizzard's paged grid) get as many columns and rows as fit.
-3. **Character preview width** setting (450–900), applied live. **Outfit list collapse** arrow (remembered).
+3. **Character preview width** (450–900): drag the preview's right edge (splitter; the wardrobe keeps
+   its minimum width) or use the setting slider, both applied live and saved to `previewWidth`.
+   **Outfit list collapse** arrow (remembered).
 4. **Extended zoom** on the character preview; **Link outfit** button (chat link of the previewed outfit).
 5. **Outfits window** usable anywhere: left-click wear, drag to action bars, "show equipped gear" row,
    active/locked/cooldown shown. No lock toggle: the secure "outfit" action has none and the lock API is
@@ -73,7 +75,8 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
   `checkFitExtraWidth/Height` (200/140), so Blizzard's scale-to-fit never shrinks the window.
 - Our buttons: drag handle over the title bar from x=84 to 64 px before the right edge (leaves the
   close button and BetterWardrobe's toggle next to it free); settings cog at the title bar's left;
-  resize grip bottom-right; Link button bottom-left of the preview; collapse arrow at the preview's left
+  resize grip bottom-right; preview width handle (8 px, full height) inside the preview's right edge;
+  Link button bottom-left of the preview; collapse arrow at the preview's left
   edge, vertically centered (BetterWardrobe uses the preview's top-left under the toggles).
 
 ## Layout (Layout.lua)
@@ -99,7 +102,8 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 ## Performance rules
 
 - Zero work while idle: no OnUpdate, no tickers. (Exceptions only while the user interacts: minimap
-  button OnUpdate while dragging; the Outfits window listens to its events only while shown.)
+  button and preview width handle OnUpdate while dragging (the grid reflows only on column/row changes
+  during the drag, exactly on release); the Outfits window listens to its events only while shown.)
 - Nothing is built at load except the event frame and the settings category. Transmog hooks are
   installed when `Blizzard_Transmog` loads (`ns.OnTransmogLoaded`); the minimap button at
   `PLAYER_LOGIN` (if enabled); the Outfits and What's new windows on first open.

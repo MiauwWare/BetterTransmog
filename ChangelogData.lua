@@ -14,6 +14,7 @@ function ns.GetChangelogData()
 			{ "li", 2, "Left-click an outfit to wear it, drag it onto your action bars. It closes during combat and comes back after." },
 			{ "li", 2, "Shows which outfit you are wearing, which one is locked, and the outfit swap cooldown." },
 			{ "li", 2, "Replaces the old \"outfit swap mode\", which opened Blizzard's transmog window and could cause errors in combat." },
+			{ "li", 1, "|cffffd100Drag the character preview's right edge|r to make it wider or narrower; the appearance grid takes the rest. Remembered (the slider in the settings still works too)." },
 			{ "li", 1, "|cffffd100Hide the outfit list|r in the transmog window with the arrow on the left of the character preview, for a wider appearance grid. Remembered." },
 			{ "li", 1, "|cffffd100Addon menu|r: BetterTransmog is in the addons menu next to the minimap, also when the minimap button is hidden." },
 			{ "h", "Improved" },

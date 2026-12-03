@@ -16,7 +16,7 @@ Made with love by Miauwware (pookie).
 - **Resize it**: drag the bottom-right corner. The appearance grid (Items, Sets, Custom Sets) gets as
   many columns and rows as fit. BetterWardrobe's tabs grow with it too.
 - **Remembers** its size and position, also while other windows open and close next to it.
-- **Character preview width**: make the model narrower for a bigger grid, or wider to see more detail.
+- **Character preview width**: drag the preview's right edge to make the model narrower for a bigger grid, or wider to see more detail.
 - **Hide the outfit list** with the arrow on the left of the character preview.
 - **Extended zoom**: zoom the character preview further in and out.
 - **Link outfit**: put a link to the outfit you are working on into chat.
