@@ -1,7 +1,7 @@
 -- BetterTransmog: Layout
 -- Inside the transmog window during a session (see Window.lua):
 --   * every panel follows the window size (Blizzard sizes them for one fixed window size),
---   * the character preview gets the width from the settings,
+--   * the character preview gets the saved width (drag its right edge, or the settings slider),
 --   * the outfit list can be collapsed to give the wardrobe more room,
 --   * the wardrobe grids (Items, Sets, Custom Sets, and any other addon's tab built on Blizzard's
 --     paged grid) get as many columns and rows as fit.
@@ -27,6 +27,8 @@ local applied = false
 local original = {}      -- [region] = { width, height, points = { { point, relTo, relPoint, x, y }, ... } }
 local backgroundAtlas    -- the character preview background's atlas (we crop it; restored on revert)
 local collapseButton
+local widthHandle        -- drag the preview's right edge to change its width
+local draggingWidth = false
 
 ---------------------------------------------------------------------------
 -- Capture / restore Blizzard's anchors
@@ -257,7 +259,7 @@ local function RunReflow()
     reflowQueued = false
     if not frame then return end
     local tc = frame.WardrobeCollection and frame.WardrobeCollection.TabContent
-    if tc then ReflowChildren(not ns.Window.IsSizing(), tc:GetChildren()) end
+    if tc then ReflowChildren(not (ns.Window.IsSizing() or draggingWidth), tc:GetChildren()) end
 end
 
 -- Coalesced: any number of size changes in one frame cause one reflow on the next frame.
@@ -298,6 +300,79 @@ local function CreateCollapseButton(preview)
     end)
     collapseButton:SetScript("OnLeave", GameTooltip_Hide)
     collapseButton:Hide()
+end
+
+---------------------------------------------------------------------------
+-- Preview width handle: drag the preview's right edge (a splitter between it and the wardrobe)
+---------------------------------------------------------------------------
+
+local HANDLE_W = 8
+local dragStartX, dragStartW
+
+-- Widest the preview can get without squeezing the wardrobe below its minimum.
+local function MaxPreviewWidth()
+    local room = frame:GetWidth() - EDGE * 2 - (OutfitListShown() and OUTFITS_W or 0) - WardrobeMinWidth()
+    return math.max(ns.PREVIEW_MIN, math.min(ns.PREVIEW_MAX, math.floor(room)))
+end
+
+local function CursorX(region)
+    return GetCursorPosition() / region:GetEffectiveScale()
+end
+
+-- OnUpdate only while the handle is held.
+local function WidthHandle_OnUpdate(handle)
+    local preview = frame.CharacterPreview
+    local w = ns.Clamp(dragStartW + CursorX(handle) - dragStartX, ns.PREVIEW_MIN, MaxPreviewWidth())
+    w = math.floor(w + 0.5)
+    if w ~= math.floor(preview:GetWidth() + 0.5) then preview:SetWidth(w) end
+end
+
+local function StopWidthDrag(handle)
+    if not draggingWidth then return end
+    draggingWidth = false
+    handle:SetScript("OnUpdate", nil)
+    handle.Line:SetAlpha(handle:IsMouseOver() and 1 or 0)
+    if not applied then return end
+    ns.db.previewWidth = math.floor(frame.CharacterPreview:GetWidth() + 0.5)
+    Layout.Refresh() -- new minimum window width; exact grid reflow now that the drag is over
+end
+
+local function CreateWidthHandle(preview)
+    widthHandle = CreateFrame("Frame", nil, preview)
+    widthHandle:SetPoint("TOPRIGHT", preview, "TOPRIGHT", 0, 0)
+    widthHandle:SetPoint("BOTTOMRIGHT", preview, "BOTTOMRIGHT", 0, 0)
+    widthHandle:SetWidth(HANDLE_W)
+    widthHandle:SetFrameLevel(preview:GetFrameLevel() + 50) -- above the model scene, which eats clicks
+    widthHandle:EnableMouse(true)
+
+    local line = widthHandle:CreateTexture(nil, "OVERLAY")
+    line:SetColorTexture(1, 0.82, 0, 0.6)
+    line:SetWidth(2)
+    line:SetPoint("TOPRIGHT")
+    line:SetPoint("BOTTOMRIGHT")
+    line:SetAlpha(0)
+    widthHandle.Line = line
+
+    widthHandle:SetScript("OnEnter", function(self)
+        line:SetAlpha(1)
+        GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT")
+        GameTooltip:SetText("Drag to resize the character preview")
+        GameTooltip:Show()
+    end)
+    widthHandle:SetScript("OnLeave", function()
+        if not draggingWidth then line:SetAlpha(0) end
+        GameTooltip_Hide()
+    end)
+    widthHandle:SetScript("OnMouseDown", function(self, button)
+        if button ~= "LeftButton" or not applied then return end
+        GameTooltip_Hide()
+        draggingWidth = true
+        dragStartX, dragStartW = CursorX(self), preview:GetWidth()
+        self:SetScript("OnUpdate", WidthHandle_OnUpdate)
+    end)
+    widthHandle:SetScript("OnMouseUp", StopWidthDrag)
+    widthHandle:SetScript("OnHide", StopWidthDrag)
+    widthHandle:Hide()
 end
 
 ---------------------------------------------------------------------------
@@ -387,11 +462,13 @@ function Layout.Apply(f)
     ApplyAnchors()
     for pc in pairs(hooked) do FitViewAbovePaging(pc) end
     if collapseButton then collapseButton:Show() end
+    if widthHandle then widthHandle:Show() end
     Layout.ScheduleReflow()
 end
 
 function Layout.Revert(f)
     if not applied then return end
+    if widthHandle then widthHandle:Hide() end -- before applied = false: saves a drag in progress
     applied = false
     if collapseButton then collapseButton:Hide() end
     f.OutfitCollection:Show()
@@ -421,6 +498,7 @@ ns.OnTransmogLoaded(function(f)
     local tc = f.WardrobeCollection and f.WardrobeCollection.TabContent
     if not (preview and tc) then return end
     CreateCollapseButton(preview)
+    CreateWidthHandle(preview)
     preview:HookScript("OnSizeChanged", OnPreviewSizeChanged)
     tc:HookScript("OnSizeChanged", Layout.ScheduleReflow)
     -- Tab switches (Blizzard's and other addons' tabs): the new tab may have been laid out for another size.
