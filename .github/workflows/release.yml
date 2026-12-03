@@ -1,0 +1,52 @@
+# Builds and uploads BetterTransmog to CurseForge, Wago and a GitHub release whenever a version tag
+# is pushed, e.g.:  git tag -a v3.0.0 -m "v3.0.0" && git push origin v3.0.0
+#
+# One zip serves every supported client. The packager reads every number on the TOC's
+# `## Interface:` line and tags the upload with each matching game version:
+# 16xxx = WoW Forever, 12xxxx = Retail. Same project, same file.
+#
+# One-time setup (see RELEASING.md > One-time setup):
+#   - Repo secret CF_API_KEY      = CurseForge API token (https://legacy.curseforge.com/account/api-tokens)
+#   - Repo secret WAGO_API_TOKEN  = Wago Addons API token (https://addons.wago.io/account/apikeys)
+#   - ## X-Curse-Project-ID and ## X-Wago-ID in BetterTransmog.toc
+# A missing token only skips that site; the others still get the release.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+      - "!**-alpha**" # drop this line to also publish alpha tags
+
+permissions:
+  contents: write # create the GitHub release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      CF_API_TOKEN: ${{ secrets.CF_API_KEY }}
+      WAGO_API_TOKEN: ${{ secrets.WAGO_API_TOKEN }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+      GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # packager needs history/tags for versioning and changelog
+
+      # CHANGELOG.md is the single source of the in-game What's new window. Fail the release if the
+      # generated ChangelogData.lua is stale or the newest heading is not this tag.
+      - name: Check in-game changelog
+        run: python3 tools/make_changelog.py --check
+
+      # Every supported client must stay on the Interface line, or that client silently loses the
+      # release (and players there get "out of date"). See RELEASING.md > Supported clients.
+      - name: Check supported clients in TOC
+        run: |
+          line=$(grep -m1 '^## Interface:' BetterTransmog.toc)
+          echo "$line"
+          echo "$line" | grep -Eq '(:|,) *16[0-9]{3}( *,|$)'  || { echo "::error::No WoW Forever (16xxx) interface in BetterTransmog.toc"; exit 1; }
+          echo "$line" | grep -Eq '(:|,) *1[2-9][0-9]{4}( *,|$)' || { echo "::error::No Retail (12xxxx+) interface in BetterTransmog.toc"; exit 1; }
+
+      - uses: BigWigsMods/packager@v2

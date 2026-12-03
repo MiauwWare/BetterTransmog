@@ -1,0 +1,14 @@
+package-as: BetterTransmog
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - AGENTS.md
+  - RELEASING.md
+  - .github
+  - .gitignore
+  - .pkgmeta
+  - art
+  - tools

@@ -1,0 +1,80 @@
+name: Bug report
+description: Something in BetterTransmog doesn't work as it should.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! The more detail you give, the faster it can be fixed.
+        Please check the [open issues](https://github.com/MiauwWare/BetterTransmog/issues) first, in case it's already been reported.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the problem. What did you see?
+      placeholder: "Example: After resizing the transmog window, the appearance grid overlaps the page buttons."
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+      placeholder: "Example: The grid fits inside the window."
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How can the bug be triggered? Number the steps.
+      placeholder: |
+        1. Talk to a transmogrifier ...
+        2. Drag the bottom-right corner to make the window smaller ...
+        3. ...
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: BetterTransmog version
+      description: Shown in the CurseForge app, or in game via `/bt changelog` (bottom left, "Installed").
+      placeholder: "v3.0.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: client
+    attributes:
+      label: Which game client?
+      description: "`/bt help` tells you which one BetterTransmog thinks it is on."
+      options:
+        - Retail
+        - WoW Forever
+    validations:
+      required: true
+
+  - type: textarea
+    id: lua-error
+    attributes:
+      label: Lua error (if any)
+      description: |
+        Turn on errors with `/console scriptErrors 1`, `/reload`, and reproduce the bug. Copy the whole error here.
+        With BugSack/BugGrabber installed you can copy the error from there.
+      render: text
+
+  - type: textarea
+    id: addons
+    attributes:
+      label: Other addons
+      description: Other addons you use that might be involved (BetterWardrobe, Plumber, BlizzMove, other transmog or UI addons). Does the bug also happen with only BetterTransmog enabled?
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots, settings you changed, how often it happens, etc. You can drag images into this box.

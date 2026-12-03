@@ -1,0 +1,39 @@
+name: Feature request
+description: Suggest a new feature or an addition to BetterTransmog.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Got an idea to make BetterTransmog better? Please check the [open issues](https://github.com/MiauwWare/BetterTransmog/issues) first, in case someone already suggested it; if so, add a 👍 there instead.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: What are you trying to do, or what bothers you today? Explain it from your side as a player.
+      placeholder: "Example: I switch outfits a lot and want to find them faster."
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How do you picture it working? Where in the game would you use it?
+      placeholder: "Example: a search box in the Outfits window."
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: Other ways it could work, or how you work around it now (optional).
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Mock-ups, screenshots, or examples from other addons (optional).

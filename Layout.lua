@@ -1,0 +1,392 @@
+-- BetterTransmog: Layout
+-- Inside the transmog window during a session (see Window.lua):
+--   * every panel follows the window size (Blizzard sizes them for one fixed window size),
+--   * the character preview gets the width from the settings,
+--   * the outfit list can be collapsed to give the wardrobe more room,
+--   * the wardrobe grids (Items, Sets, Custom Sets, and any other addon's tab built on Blizzard's
+--     paged grid) get as many columns and rows as fit.
+-- Everything is put back exactly as it was when the session ends.
+--
+-- TAINT: only anchors, sizes and textures of Blizzard's regions are changed, and only through
+-- method calls. No fields are written on Blizzard frames; our bookkeeping is in local tables.
+
+local _, ns = ...
+
+local Layout = {}
+ns.Layout = Layout
+
+local EDGE = 2                       -- window border on each side
+local TITLE_H = 21                   -- title bar height
+local OUTFITS_W = 312                -- outfit list (OutfitCollection) width
+local WARDROBE_DEFAULT_W = 644       -- Blizzard's wardrobe width
+local WARDROBE_MIN_W = 450           -- narrowest wardrobe whose search / filter bar still fits
+local WARDROBE_MIN_W_SITUATIONS = 630 -- the Situations tab needs more room
+
+local frame              -- TransmogFrame
+local applied = false
+local original = {}      -- [region] = { width, height, points = { { point, relTo, relPoint, x, y }, ... } }
+local backgroundAtlas    -- the character preview background's atlas (we crop it; restored on revert)
+local collapseButton
+
+---------------------------------------------------------------------------
+-- Capture / restore Blizzard's anchors
+---------------------------------------------------------------------------
+
+local function Capture(region)
+    if not region or original[region] then return end
+    local entry = { points = {} }
+    entry.width, entry.height = region:GetSize()
+    for i = 1, region:GetNumPoints() do
+        entry.points[i] = { region:GetPoint(i) }
+    end
+    original[region] = entry
+end
+
+local function Restore(region)
+    local entry = region and original[region]
+    if not entry then return end
+    region:ClearAllPoints()
+    for i = 1, #entry.points do
+        local p = entry.points[i]
+        region:SetPoint(p[1], p[2], p[3], p[4], p[5])
+    end
+    region:SetSize(entry.width, entry.height)
+end
+
+-- The regions this file changes. Missing ones (a future client) are skipped.
+local function Regions(f)
+    local oc, preview, wardrobe = f.OutfitCollection, f.CharacterPreview, f.WardrobeCollection
+    local tc = wardrobe and wardrobe.TabContent
+    local gradients = preview and preview.Gradients
+    return oc, oc and oc.DividerBar, oc and oc.OutfitList,
+        preview, preview and preview.Background, gradients and gradients.GradientLeft, gradients and gradients.GradientRight,
+        wardrobe, tc, tc and tc.Background, tc and tc.Border
+end
+
+local function CaptureAll(...)
+    for i = 1, select("#", ...) do Capture((select(i, ...))) end
+end
+
+local function RestoreAll(...)
+    for i = 1, select("#", ...) do Restore((select(i, ...))) end
+end
+
+---------------------------------------------------------------------------
+-- Character preview background: cover the preview without stretching the picture
+---------------------------------------------------------------------------
+
+local function FitBackground(texture, atlas, width, height)
+    local info = atlas and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
+    if not (info and info.width and info.width > 0 and info.height > 0 and width > 0 and height > 0) then
+        return
+    end
+    -- Scale until both sides are covered, then crop the overflow: evenly left and right, and from the
+    -- top only (the floor the character stands on is at the bottom).
+    local scale = math.max(width / info.width, height / info.height)
+    local visibleU = math.min(1, width / scale / info.width)
+    local visibleV = math.min(1, height / scale / info.height)
+    local u0 = (1 - visibleU) / 2
+    local v0 = 1 - visibleV
+    local L, R = info.leftTexCoord, info.rightTexCoord
+    local T, B = info.topTexCoord, info.bottomTexCoord
+    texture:SetTexCoord(L + (R - L) * u0, L + (R - L) * (u0 + visibleU), T + (B - T) * v0, B)
+end
+
+local function OnPreviewSizeChanged(preview, width, height)
+    if not applied then return end
+    FitBackground(preview.Background, backgroundAtlas, width, height)
+end
+
+---------------------------------------------------------------------------
+-- Widths
+---------------------------------------------------------------------------
+
+local function OutfitListShown()
+    return not ns.db.outfitListCollapsed
+end
+
+local function PreviewWidth()
+    return ns.Clamp(ns.db.previewWidth or ns.DEFAULTS.previewWidth, ns.PREVIEW_MIN, ns.PREVIEW_MAX)
+end
+
+local function WardrobeMinWidth()
+    local wardrobe = frame and frame.WardrobeCollection
+    local situations = wardrobe and wardrobe.TabContent and wardrobe.TabContent.SituationsFrame
+    if situations and situations:IsShown() then return WARDROBE_MIN_W_SITUATIONS end
+    return WARDROBE_MIN_W
+end
+
+function Layout.MinWidth()
+    return EDGE * 2 + (OutfitListShown() and OUTFITS_W or 0) + PreviewWidth() + WardrobeMinWidth()
+end
+
+-- First open (nothing saved yet): Blizzard's wardrobe width next to our preview.
+function Layout.DefaultWidth()
+    return EDGE * 2 + (OutfitListShown() and OUTFITS_W or 0) + PreviewWidth() + WARDROBE_DEFAULT_W
+end
+
+---------------------------------------------------------------------------
+-- Grid reflow
+---------------------------------------------------------------------------
+
+-- Blizzard's paged grids work out how many items fit on a page only when their data changes. When
+-- the window is resized, ask them again (UpdateLayouts), but only when the result would differ:
+-- re-laying out reloads every model on the page.
+local splitWidth = setmetatable({}, { __mode = "k" })  -- [pagedContent] = view width at its last split
+local splitHeight = setmetatable({}, { __mode = "k" })
+local splitCells = setmetatable({}, { __mode = "k" })  -- [pagedContent] = columns * 1000 + rows at its last split
+local hooked = setmetatable({}, { __mode = "k" })
+
+-- Columns x rows that fit, from the smallest element template used so far (headers are full-width;
+-- spacers are thin and skipped).
+local MIN_CELL = 32
+local function CellSignature(pc, width, height)
+    local cellW, cellH
+    local infos = pc.cachedTemplateInfos
+    if type(infos) ~= "table" then return nil end
+    for _, info in pairs(infos) do
+        if type(info) == "table" and (info.width or 0) >= MIN_CELL and (info.height or 0) >= MIN_CELL
+            and (not cellW or info.width < cellW) then
+            cellW, cellH = info.width, info.height
+        end
+    end
+    if not cellW then return nil end
+    local xPad, yPad = pc.xPadding or 0, pc.yPadding or 0
+    local cols = math.floor((width + xPad) / (cellW + xPad))
+    local rows = math.floor((height + yPad) / ((cellH or 1) + yPad))
+    return cols * 1000 + rows
+end
+
+local function ViewSize(pc)
+    local view = pc.ViewFrames and pc.ViewFrames[1]
+    if not view then return nil end
+    local w, h = view:GetSize()
+    return math.floor(w + 0.5), math.floor(h + 0.5)
+end
+
+local function OnSplit(pc)
+    local w, h = ViewSize(pc)
+    if not w then return end
+    splitWidth[pc], splitHeight[pc] = w, h
+    splitCells[pc] = CellSignature(pc, w, h)
+end
+
+local function IsPagedGrid(pc)
+    return type(pc) == "table" and pc.UpdateLayouts and pc.SplitElementsIntoViewData and pc.ViewFrames ~= nil
+end
+
+local function Track(pc)
+    if hooked[pc] then return end
+    hooked[pc] = true
+    hooksecurefunc(pc, "SplitElementsIntoViewData", OnSplit)
+    pc:HookScript("OnShow", Layout.ScheduleReflow)
+end
+
+-- exact: re-lay out on any size change (resize finished, setting changed). Otherwise (while the grip
+-- is being dragged) only when the number of columns or rows changes.
+local function ReflowGrid(pc, exact)
+    -- No data yet: Blizzard lays it out when the data arrives (UpdateLayouts would fail without it).
+    if not splitWidth[pc] or not pc.dataProvider or not pc:IsVisible() then return end
+    local w, h = ViewSize(pc)
+    if not w then return end
+    local changed
+    if exact then
+        changed = w ~= splitWidth[pc] or h ~= splitHeight[pc]
+    else
+        local cells = CellSignature(pc, w, h)
+        changed = cells ~= nil and cells ~= splitCells[pc]
+    end
+    if changed then pc:UpdateLayouts() end
+end
+
+local function ReflowChildren(exact, ...)
+    for i = 1, select("#", ...) do
+        local child = select(i, ...)
+        local pc = child.PagedContent
+        if IsPagedGrid(pc) then
+            Track(pc)
+            ReflowGrid(pc, exact)
+        end
+    end
+end
+
+local reflowQueued = false
+local function RunReflow()
+    reflowQueued = false
+    if not frame then return end
+    local tc = frame.WardrobeCollection and frame.WardrobeCollection.TabContent
+    if tc then ReflowChildren(not ns.Window.IsSizing(), tc:GetChildren()) end
+end
+
+-- Coalesced: any number of size changes in one frame cause one reflow on the next frame.
+function Layout.ScheduleReflow()
+    if reflowQueued then return end
+    reflowQueued = true
+    C_Timer.After(0, RunReflow)
+end
+
+---------------------------------------------------------------------------
+-- Collapse / expand the outfit list
+---------------------------------------------------------------------------
+
+local function UpdateCollapseButton()
+    if not collapseButton then return end
+    local collapsed = ns.db.outfitListCollapsed
+    -- Points the way the list will move: left to hide it, right to bring it back.
+    local base = collapsed and "Interface\\Buttons\\UI-SpellbookIcon-NextPage-" or "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-"
+    collapseButton:SetNormalTexture(base .. "Up")
+    collapseButton:SetPushedTexture(base .. "Down")
+    collapseButton:SetDisabledTexture(base .. "Disabled")
+end
+
+local function CreateCollapseButton(preview)
+    collapseButton = CreateFrame("Button", nil, preview)
+    collapseButton:SetSize(26, 26)
+    collapseButton:SetPoint("LEFT", preview, "LEFT", 0, 0)
+    collapseButton:SetFrameLevel(preview:GetFrameLevel() + 50) -- above the model scene, which eats clicks
+    collapseButton:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    collapseButton:SetScript("OnClick", function()
+        ns.db.outfitListCollapsed = not ns.db.outfitListCollapsed
+        Layout.Refresh()
+    end)
+    collapseButton:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(ns.db.outfitListCollapsed and "Show outfit list" or "Hide outfit list")
+        GameTooltip:Show()
+    end)
+    collapseButton:SetScript("OnLeave", GameTooltip_Hide)
+    collapseButton:Hide()
+end
+
+---------------------------------------------------------------------------
+-- Apply / revert
+---------------------------------------------------------------------------
+
+-- Anchors that depend on settings (outfit list shown, preview width).
+local function AnchorPreview()
+    local oc, preview = frame.OutfitCollection, frame.CharacterPreview
+    local listShown = OutfitListShown()
+    oc:SetShown(listShown)
+    preview:ClearAllPoints()
+    if listShown then
+        preview:SetPoint("TOPLEFT", oc, "TOPRIGHT", 0, 0)
+        preview:SetPoint("BOTTOMLEFT", oc, "BOTTOMRIGHT", 0, 0)
+    else
+        preview:SetPoint("TOPLEFT", frame, "TOPLEFT", EDGE, -TITLE_H)
+        preview:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", EDGE, EDGE)
+    end
+    preview:SetWidth(PreviewWidth())
+    UpdateCollapseButton()
+end
+
+local function ApplyAnchors()
+    local oc, divider, list, preview, background, gradLeft, gradRight, wardrobe, tc, tcBackground, border = Regions(frame)
+
+    oc:ClearAllPoints()
+    oc:SetPoint("TOPLEFT", frame, "TOPLEFT", EDGE, -TITLE_H)
+    oc:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", EDGE, EDGE)
+    if divider then
+        divider:ClearAllPoints()
+        divider:SetPoint("TOPRIGHT", oc, "TOPRIGHT", 2, 0)
+        divider:SetPoint("BOTTOMRIGHT", oc, "BOTTOMRIGHT", 2, 0)
+    end
+    if list then
+        -- Blizzard: 650 high from y=-102, leaving 108 at the bottom for the buttons.
+        list:ClearAllPoints()
+        list:SetPoint("TOPLEFT", oc, "TOPLEFT", 5, -102)
+        list:SetPoint("BOTTOMLEFT", oc, "BOTTOMLEFT", 5, 108)
+    end
+
+    AnchorPreview()
+    if background then
+        background:ClearAllPoints()
+        background:SetAllPoints(preview)
+        FitBackground(background, backgroundAtlas, preview:GetSize())
+    end
+    if gradLeft then
+        gradLeft:ClearAllPoints()
+        gradLeft:SetPoint("TOPLEFT")
+        gradLeft:SetPoint("BOTTOMLEFT")
+    end
+    if gradRight then
+        gradRight:ClearAllPoints()
+        gradRight:SetPoint("TOPRIGHT")
+        gradRight:SetPoint("BOTTOMRIGHT")
+    end
+
+    wardrobe:ClearAllPoints()
+    wardrobe:SetPoint("TOPLEFT", preview, "TOPRIGHT", 0, 0)
+    wardrobe:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -EDGE, EDGE)
+    if tc then
+        tc:ClearAllPoints()
+        tc:SetPoint("TOPLEFT", wardrobe, "TOPLEFT", 0, -35)
+        tc:SetPoint("BOTTOMRIGHT", wardrobe, "BOTTOMRIGHT", 0, 2)
+        if tcBackground then
+            tcBackground:ClearAllPoints()
+            tcBackground:SetPoint("TOPLEFT", tc, "TOPLEFT", 4, -4)
+            tcBackground:SetPoint("BOTTOMRIGHT", tc, "BOTTOMRIGHT", -4, 4)
+        end
+        if border then
+            -- Blizzard: 661 x 841 from (-11, 12), i.e. 6 past the bottom-right corner.
+            border:ClearAllPoints()
+            border:SetPoint("TOPLEFT", tc, "TOPLEFT", -11, 12)
+            border:SetPoint("BOTTOMRIGHT", tc, "BOTTOMRIGHT", 6, -6)
+        end
+    end
+end
+
+function Layout.Apply(f)
+    frame = f
+    if not (f.OutfitCollection and f.CharacterPreview and f.WardrobeCollection) then return end
+    CaptureAll(Regions(f))
+    local background = f.CharacterPreview.Background
+    if background and backgroundAtlas == nil then backgroundAtlas = background.GetAtlas and background:GetAtlas() or false end
+    applied = true
+    ApplyAnchors()
+    if collapseButton then collapseButton:Show() end
+    Layout.ScheduleReflow()
+end
+
+function Layout.Revert(f)
+    if not applied then return end
+    applied = false
+    if collapseButton then collapseButton:Hide() end
+    f.OutfitCollection:Show()
+    local background = f.CharacterPreview.Background
+    if background then
+        if backgroundAtlas then background:SetAtlas(backgroundAtlas, true) else background:SetTexCoord(0, 1, 0, 1) end
+    end
+    RestoreAll(Regions(f))
+end
+
+-- A setting changed (outfit list collapsed, preview width).
+function Layout.Refresh()
+    if not applied then return end
+    AnchorPreview()
+    ns.Window.UpdateBounds()
+    Layout.ScheduleReflow()
+end
+
+---------------------------------------------------------------------------
+-- Setup
+---------------------------------------------------------------------------
+
+ns.OnTransmogLoaded(function(f)
+    frame = f
+    local preview = f.CharacterPreview
+    local tc = f.WardrobeCollection and f.WardrobeCollection.TabContent
+    if not (preview and tc) then return end
+    CreateCollapseButton(preview)
+    preview:HookScript("OnSizeChanged", OnPreviewSizeChanged)
+    tc:HookScript("OnSizeChanged", Layout.ScheduleReflow)
+    -- Tab switches (Blizzard's and other addons' tabs): the new tab may have been laid out for another size.
+    if f.WardrobeCollection.SetTab then hooksecurefunc(f.WardrobeCollection, "SetTab", Layout.ScheduleReflow) end
+    -- The Situations tab needs a wider wardrobe.
+    local situations = tc.SituationsFrame
+    if situations then
+        situations:HookScript("OnShow", function() ns.Window.UpdateBounds() end)
+        situations:HookScript("OnHide", function() ns.Window.UpdateBounds() end)
+    end
+    -- Start tracking the grids now, so their first layout is recorded.
+    ReflowChildren(true, tc:GetChildren())
+end)

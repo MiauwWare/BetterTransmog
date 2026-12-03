@@ -1,97 +1,86 @@
-# Version 2.0.6
+# BetterTransmog
 
-## Hide OutfitDiscountText in Outfit Swap Mode
-The `OutfitDiscountText` is now hidden while using Outfit Swap Mode to prevent visual clutter and overlapping text in the outfit preview panel.
+## Unreleased
 
-## Added "Link Outfit" button
-Added a new "Link Outfit" button which inserts a link to your currently selected (pending) outfit into the active chat edit box, making it quick and easy to share outfits with others.
-This is accessible from both the hotswap character preview and the full transmog character preview.
-Requested by @Helgrymm
+Version 3 is a complete rebuild: same idea, cleaner and lighter, and now on WoW Forever too.
 
-## Added "Restore Position" setting
-Adds a "Restore Position" option that controls whether the transmog frame's position is restored when reopening.
-Requested by @Helgrymm
+### New
 
-## Fixed taint error when swapping outfits
-Fixed a taint/Lua error that could occur during outfit hotswaps by properly handling Combat and Encounter addon restrictions.
-Reported by @zyera-k
+- **WoW Forever and Retail** from the same download.
+- **Outfits window**: switch between your saved outfits anywhere, no transmogrifier needed. Open it with a left-click on the minimap button or `/bt outfits`.
+  - Left-click an outfit to wear it, right-click to lock or unlock it, drag it onto your action bars.
+  - Shows which outfit you are wearing, which one is locked, and the outfit swap cooldown.
+  - Replaces the old "outfit swap mode", which opened Blizzard's transmog window and could cause errors in combat.
+- **Hide the outfit list** in the transmog window with the arrow on the left of the character preview, for a wider appearance grid. Remembered.
+- **Addon menu**: BetterTransmog is in the addons menu next to the minimap, also when the minimap button is hidden.
 
+### Improved
 
-# Version 2.0.5
+- **Rebuilt from scratch, without libraries.** BetterTransmog does nothing until you open the transmog window or the Outfits window.
+- Resizing is smoother: the appearance grid only reloads when the number of columns or rows changes.
+- The character preview background keeps its shape when you make the preview narrower.
+- Your window size and position are kept while other windows open and close next to it.
+- **BetterWardrobe**: no overlapping buttons, and its wardrobe tabs grow with the window too.
+- **Plumber**: its outfit picker now works alongside BetterTransmog, which only changes the transmog window at a transmogrifier. v2 turned the picker off: turn it back on in Plumber's settings if you want it.
+- **BlizzMove**: asked once to leave the transmog window to BetterTransmog, with a note in chat. You can turn it back on in BlizzMove.
+- The settings button moved to the left of the title bar, away from other addons' buttons.
+- Every setting can be found with the Options search box (Esc > Options > AddOns > BetterTransmog).
+- **What's new window** (`/bt changelog`, Shift-click the minimap button, or the settings): after an update you get one chat line instead of a window. Turn on "Show what's new after an update" to have the window open by itself.
+- `/rl` is only added when no other addon already has it.
 
-## Added a setting to hide the minimap button
-Toggle the minimap button visibility from Settings.
+### Removed
 
-## Added compatibility with BlizzMove
-Prevents BlizzMove from repositioning the transmog frame, instead using BetterTransmogs native functionality
+- The outfit swap mode inside Blizzard's transmog window: use the new Outfits window instead.
+- Separate sizes for the two window modes. Your transmog window size and position are reset once by this update; your other settings carry over.
 
-## Added compatibility with Plumber
-Automatically disables Plumber's TransmogOutfitSelect when BetterTransmog is enabled.
+## v2.0.6
 
-## Fixed a compatibility error with AddOn "Kibs Item Level"
-Fixed an issue where the Kibs Item Level was (strangely) causing a stack overflow within BetterTransmog
+### New
 
-## Corrected Collapse/Extend buttons to be facing the right way
-Thanks for pointing this out `@BornabeWylde` and `@u/jeriku`
+- **Link outfit button**: puts a link to the outfit in the character preview into chat. Requested by Helgrymm.
+- **Restore position setting**: choose whether the transmog window reopens where you left it. Requested by Helgrymm.
 
-# Version 2.0.4
-Quite a major update containing many requested features and improvements! As usual, thank you for your feedback and support and bug reports, if you have any, don't hesitate to open a issue on the github page!
+### Fixed
 
-## Added outfit swapping mode
-Added outfit swapping mode with expandible outfit prieview that you can open anywhere, anytime to change in between of, or look at - your saved outfits! 
-![Outfit Swap Mode Screenshot](Assets/Screenshots/2.0.4_ChangeLog_OutfitSwapMode.png)
+- The discount text no longer overlaps the outfit preview in outfit swap mode.
+- Fixed an error when swapping outfits during combat or a boss encounter. Reported by zyera-k.
 
-You can access it with the new minimap button, or by using `/bt outfits`
-Special thanks to: Smashbru, No-Geologist3092 and Bodehn for requesting this freature!
+## v2.0.5 (2026-01-29)
 
-## Added BetterTransmog Minimap button
-Added a better transmog minimap button that lets:
-- \[Left-Click\] Open Outfit swapping panel 
-- \[Right-Click\] Open BetterTransmog Settings Panel
-![Minimap Button Screenshot](Assets/Screenshots/2.0.4_ChangeLog_MinimapButtonExample.png)
+### New
 
-## Added new /slashcommands and massively improved the /slashcommand system 
-The new /slashcommand system supports aliasing, so you can write the same command in different ways. For example, you can use either `/bettertransmog` or `/bt`
-Here are the new /slashcommands:
-- `/bt` or `/bt settings | options` (opens settings panel)
-- `/bt outfits | outfit | fits` (Opens the outfit swapping panel)
-- `/bt changelog | changes` (Opens the changelog panel)
-- `/bt help` (shows a list of the available commands)
+- Setting to hide the minimap button.
+- **BlizzMove**: BlizzMove no longer moves the transmog window; BetterTransmog does it.
+- **Plumber**: Plumber's outfit picker is turned off while BetterTransmog is enabled.
 
-a "|" means "OR", so for example `/bt settings` and `/bt options` both are the same command. 
+### Fixed
 
-## Improved frame position + size saving & restoring
-The transmog frame has 2 modes now.
-- Outfit swap 
-- Regular
-Positions and sizes for these 2 modes are saved and restored seperately for your convenience!
+- Fixed an error together with the addon Kibs Item Level.
+- The collapse and expand buttons point the right way. Thanks to BornabeWylde and jeriku.
 
-## Improved changelog frame and system
+## v2.0.4 (2026-01-27)
 
-Made the changelog frame more user-friendly with better readability and smoother interactions, so you can enjoy reading about updates without any hassle!
+### New
 
-## Added new buttons in the settings
+- **Outfit swap mode**: an outfit preview you can open anywhere, any time, to switch between your saved outfits. Open it with the minimap button or `/bt outfits`. Thanks to Smashbru, No-Geologist3092 and Bodehn for asking for it.
+- **Minimap button**: left-click for outfit swap mode, right-click for the settings.
+- **Slash commands**: `/bt` or `/bettertransmog`, with `settings`, `outfits`, `changelog` and `help`.
+- Bug report and feedback buttons in the settings.
 
-The bug/feedback button allows for copying a URL to the github issues page, which is the preferred place to give me feedback!
-![Settings Buttons Screenshot](Assets/Screenshots/2.0.4_SettingsButtons.png)
+### Improved
 
-## Codebase upgrades
-I won't bore you with the technical stuff, but under the hood, things are changing and improving! and if you are interested, you can always have a peek at the GitHub repo <3
+- The window remembers its size and position separately for outfit swap mode and the full window.
+- The changelog window is easier to read.
 
-# Version 2.0.3
+## v2.0.3
 
-## Fixed a bug causing a lua error in the Resizing Module
-Yep, gotta make sure we keep it clean and lua error free! 07
+### Fixed
 
-# Version 2.0.2
+- Fixed an error when resizing the window.
 
-## Upgraded Module System
-Implemented a new module system supporting dependencies and submodules and slashcommands for better code organization and maintainability.
+## v2.0.2
 
-## Added ChangeLog Module
-Introduced a new ChangeLog module that displays version updates to users upon addon load.|r
+### New
 
-## Added a /rl command. |r
-Added a shorthand way to /reload the ui with /rl (Request by F0ki & Jimbo) |r
-
-
+- Changelog window that shows what's new after an update.
+- `/rl` to reload the interface. Requested by F0ki and Jimbo.
