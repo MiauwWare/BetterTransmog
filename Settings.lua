@@ -110,7 +110,7 @@ local function BuildSettings()
         "A button on the character preview that puts a link to the outfit you are looking at into chat.")
 
     Button("Reset window size and position", "Reset", function() ns.ResetWindow() end,
-        "Forget the saved size and position of the transmog window. Also: /bt reset")
+        "Forget the saved size and position of the transmog window. Also: /btm reset")
 
     -- Outfits -----------------------------------------------------------------
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Outfits"))
@@ -118,7 +118,7 @@ local function BuildSettings()
     Button("Outfits window", "Open outfits", function() ns.ShowOutfits() end,
         "A small window to switch between your saved outfits anywhere, no transmogrifier needed. "
         .. "Left-click wears an outfit, drag puts it on your action bars. It closes during combat.\n\n"
-        .. "Also: left-click the minimap button or type /bt outfits.")
+        .. "Also: left-click the minimap button or type /btm.")
 
     Settings.CreateCheckbox(category,
         Proxy("showMinimap", Settings.VarType.Boolean, "Show minimap button", ns.UpdateMinimapButton),
@@ -131,10 +131,10 @@ local function BuildSettings()
     Settings.CreateCheckbox(category,
         Proxy("showWhatsNew", Settings.VarType.Boolean, "Show what's new after an update"),
         "Open the What's new window once after BetterTransmog is updated. Off by default: you then get a "
-        .. "single chat line after an update, and /bt changelog opens the window.")
+        .. "single chat line after an update, and /btm changelog opens the window.")
 
     Button("What's new / changelog", "Open changelog", function() ns.ShowChangelog() end,
-        "Show the changes of the latest version and of every earlier version. Also: /bt changelog, "
+        "Show the changes of the latest version and of every earlier version. Also: /btm changelog, "
         .. "or Shift-click the minimap button.")
 
     -- Feedback ---------------------------------------------------------------
