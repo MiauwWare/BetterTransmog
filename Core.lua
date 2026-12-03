@@ -141,16 +141,16 @@ end)
 ---------------------------------------------------------------------------
 
 local function Help()
-    ns.Print("Commands: /bt [settings] | outfits | changelog | reset | help")
+    ns.Print("Commands: /btm [outfits] | settings | changelog | reset | help")
     ns.Print(("Running on WoW %s (interface %d)."):format(ns.Compat.flavor, ns.Compat.interface))
 end
 
 function ns.RunCommand(msg)
     local cmd = strlower(strtrim(msg or ""))
-    if cmd == "" or cmd == "settings" or cmd == "options" or cmd == "config" then
-        if ns.OpenSettings then ns.OpenSettings() end
-    elseif cmd == "outfits" or cmd == "outfit" or cmd == "fits" then
+    if cmd == "" or cmd == "outfits" or cmd == "outfit" or cmd == "fits" then
         if ns.ToggleOutfits then ns.ToggleOutfits() end
+    elseif cmd == "settings" or cmd == "options" or cmd == "config" then
+        if ns.OpenSettings then ns.OpenSettings() end
     elseif cmd == "changelog" or cmd == "changes" or cmd == "whatsnew" or cmd == "news" then
         if ns.ToggleChangelog then ns.ToggleChangelog() end
     elseif cmd == "reset" then
@@ -160,8 +160,8 @@ function ns.RunCommand(msg)
     end
 end
 
-SLASH_BETTERTRANSMOG1 = "/bettertransmog"
-SLASH_BETTERTRANSMOG2 = "/bt"
+SLASH_BETTERTRANSMOG1 = "/btm"
+SLASH_BETTERTRANSMOG2 = "/bettertransmog"
 SlashCmdList.BETTERTRANSMOG = ns.RunCommand
 
 -- /rl (reload) was a v2 extra. Many addons provide it, so only add it when nobody else has.

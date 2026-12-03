@@ -65,14 +65,14 @@ git merge <feature-branch>
 ## 3. Test in game
 
 Test on **both** clients: `_forever_/Interface/AddOns/BetterTransmog` and `_retail_/Interface/AddOns/BetterTransmog`
-(copy the folder, or link it: `mklink /J` from an admin prompt). `/bt help` prints which client the
+(copy the folder, or link it: `mklink /J` from an admin prompt). `/btm help` prints which client the
 addon thinks it is on. `/reload`, and check at least:
 
 - [ ] No Lua errors on login or `/reload` (turn on `/console scriptErrors 1`).
 - [ ] At a transmogrifier: drag the title bar to move the window, drag the bottom-right corner to
       resize it. The appearance grid gains/loses columns and rows (Items, Sets, Custom Sets tabs).
 - [ ] Close and reopen at the NPC: same size and position. Turn "Remember window position" off: it
-      opens in Blizzard's spot. `/bt reset` puts it back to the default size.
+      opens in Blizzard's spot. `/btm reset` puts it back to the default size.
 - [ ] Open the Character window (or another panel) while the transmog window is open: the transmog
       window stays where you put it.
 - [ ] Dragging the preview's right edge (and the settings slider) changes the preview width live; it
@@ -83,13 +83,13 @@ addon thinks it is on. `/reload`, and check at least:
 - [ ] Settings cog in the title bar opens the settings without closing the transmog window.
 - [ ] Turn "Enhance the transmog window" off and on while it is open: it switches between Blizzard's
       layout and ours without errors.
-- [ ] Outfits window (`/bt outfits`): left-click wears (again: takes it off), dragging to an action bar
+- [ ] Outfits window (`/btm`): left-click wears (again: takes it off), dragging to an action bar
       works, "show equipped gear" works, the cooldown swirl shows, locked outfits sparkle. Entering
       combat closes it and it reopens after; opening it in combat opens it after; no errors (no
       ADDON_ACTION_FORBIDDEN / BLOCKED).
 - [ ] Minimap button: left-click outfits, right-click settings, Shift-click what's new, drag works.
       The Addon Compartment entry works the same.
-- [ ] `/bt changelog` shows the new notes correctly.
+- [ ] `/btm changelog` shows the new notes correctly.
 - [ ] Esc > Options > AddOns > BetterTransmog opens; searching "transmog" / "outfit" / "zoom" finds
       the settings.
 - [ ] With **BetterWardrobe**: no overlapping buttons; its tabs reflow when resizing; its UI toggle works.
@@ -121,7 +121,7 @@ in-game What's new window (through the generated `ChangelogData.lua`).
 
    `--check` exits with an error if `ChangelogData.lua` is out of date. Never edit `ChangelogData.lua`
    by hand.
-4. Optional: `/reload` in game and look at `/bt changelog`.
+4. Optional: `/reload` in game and look at `/btm changelog`.
 5. Commit both files:
 
    ```sh

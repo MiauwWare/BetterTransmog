@@ -26,7 +26,7 @@ Made with love by Miauwware (pookie).
 ### Outfits window (anywhere)
 
 Open it with a left-click on the minimap button, from the addons menu next to the minimap, or with
-`/bt outfits`.
+`/btm`.
 
 - **Left-click** an outfit to wear it (click it again to take it off), **drag** it onto your action bars.
 - "Show equipped gear" to switch back to your own gear.
@@ -38,11 +38,11 @@ Open it with a left-click on the minimap button, from the addons menu next to th
 
 | Command | What it does |
 |---|---|
-| `/bt` or `/bettertransmog` | Open the settings |
-| `/bt outfits` | Open or close the Outfits window |
-| `/bt changelog` | What's new |
-| `/bt reset` | Reset the transmog window's size and position |
-| `/bt help` | List the commands (and which game client BetterTransmog is running on) |
+| `/btm` or `/bettertransmog` | Open or close the Outfits window |
+| `/btm settings` | Open the settings |
+| `/btm changelog` | What's new |
+| `/btm reset` | Reset the transmog window's size and position |
+| `/btm help` | List the commands (and which game client BetterTransmog is running on) |
 
 ## Settings
 
