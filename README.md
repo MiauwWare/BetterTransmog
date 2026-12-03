@@ -1,44 +1,68 @@
 # BetterTransmog
 
-**BetterTransmog** is a World of Warcraft addon that enhances the Transmogrification and Collections UI with movable, resizable frames, dynamic grid layouts, and additional customization options. Reworked for the new transmog system in midnight, it provides a more flexible and immersive transmog experience!
+A better transmog window for World of Warcraft: **move it, resize it, and see more appearances at once**.
+Plus a compact **Outfits window** to switch between your saved outfits anywhere.
+
+Works on **Retail** and **WoW Forever**, from the same download. No libraries, and it does nothing until
+you open the transmog window or the Outfits window.
+
+Made with love by Miauwware (pookie).
 
 ## Features
 
-*   **Movable Transmog Frame:** Drag the frame to reposition it anywhere on screen; position is remembered across sessions
-*   **Resizable Transmog & Collections Frame:** Drag the resize handle to adjust the window size; size is remembered across sessions
-*   **Separate Size/Position Saving:** Distinct layouts saved for **Outfit Swap** and **Regular** modes
-*   **Outfit Swapping Mode:** Swap outfits anywhere with a dedicated, expandable outfit preview
-*   **Minimap Button:**  
-    - **Left‑Click:** Open outfit swapping panel  
-    - **Right‑Click:** Open settings
-*   **Dynamic Model Grid:** Automatically calculates optimal grid layout with new rows and columns based on your frame size for the Items, Sets, and Custom Sets pages
-*   **Adjustable Model Width:** Customize the character model display width via addon settings
-*   **Enhanced Camera Controls:** Zoom in and out further in the character preview for better inspection
-*   **Collapsible Outfit Menu:** Collapse and expand the outfit menu for a cleaner interface
-*   **Improved Changelog Panel:** More readable with smoother interactions
-*   **Improved Slash Commands:** Aliases and organized commands (e.g., `/bt`, `/bt outfits`, `/bt settings`)
-*   **Lightweight:** Minimal performance impact with efficient model loading
-*   **Responsive Design:** Frames adapt seamlessly to different window sizes and layouts
+### Transmog window (at a transmogrifier)
 
-## Usage
+- **Move it**: drag the title bar.
+- **Resize it**: drag the bottom-right corner. The appearance grid (Items, Sets, Custom Sets) gets as
+  many columns and rows as fit. BetterWardrobe's tabs grow with it too.
+- **Remembers** its size and position, also while other windows open and close next to it.
+- **Character preview width**: make the model narrower for a bigger grid, or wider to see more detail.
+- **Hide the outfit list** with the arrow on the left of the character preview.
+- **Extended zoom**: zoom the character preview further in and out.
+- **Link outfit**: put a link to the outfit you are working on into chat.
+- **Settings** button in the title bar.
 
-1.  Open the Transmogrification window
-2.  Drag the frame title to move it to your preferred position
-3.  Drag the **bottom-right resize handle** to adjust the frame size
-4.  Models will automatically reposition into a new grid layout with updated rows and columns
-5.  Use **Outfit Swapping Mode** to quickly switch between saved outfits
-6.  Adjust settings for your preferred viewing experience
+### Outfits window (anywhere)
 
-## Configuration
+Open it with a left-click on the minimap button, from the addons menu next to the minimap, or with
+`/bt outfits`.
 
-Options can be adjusted in the addon settings: Open **Options** → **Addons** → **BetterTransmog**
+- **Left-click** an outfit to wear it, **right-click** to lock or unlock it, **drag** it onto your action bars.
+- "Show equipped gear" to switch back to your own gear.
+- Shows which outfit you are wearing, which one is locked, and the swap cooldown.
+- Not available in combat.
 
-Settings are saved automatically per Account. Your grid layout will automatically recalculate based on your chosen values and current frame size.
+## Commands
 
-## Compatibility
+| Command | What it does |
+|---|---|
+| `/bt` or `/bettertransmog` | Open the settings |
+| `/bt outfits` | Open or close the Outfits window |
+| `/bt changelog` | What's new |
+| `/bt reset` | Reset the transmog window's size and position |
+| `/bt help` | List the commands (and which game client BetterTransmog is running on) |
 
-⚠️ **Compatibility with other transmog addons has not been tested.** If you encounter issues when using BetterTransmog alongside other transmog-related addons, please let me know! If you'd like compatibility with a specific addon, feel free to request it.
+## Settings
 
-## Support & Feedback
+**Esc > Options > AddOns > BetterTransmog**, or right-click the minimap button. Every setting can be
+found with the Options search box. Settings are saved for your whole account.
 
-For issues, suggestions, or feedback, please contact: use the github issues page
+## Works with
+
+- **BetterWardrobe (Better Wardrobe and Transmog)**: both can be used together, without overlapping buttons.
+- **Plumber**: its outfit picker keeps working; BetterTransmog only changes the transmog window at a transmogrifier.
+- **BlizzMove**: BetterTransmog asks BlizzMove once to leave the transmog window to it (you get a chat
+  note, and can change it back in BlizzMove).
+
+Using another addon that doesn't get along with BetterTransmog? Please let me know.
+
+## Feedback and bugs
+
+Please use the [GitHub issues page](https://github.com/MiauwWare/BetterTransmog/issues) (there is also a
+link in the settings). For a bug, include the Lua error if there is one (`/console scriptErrors 1`) and
+your other addons.
+
+## For developers
+
+See [CLAUDE.md](CLAUDE.md) for how the addon is built and the rules it follows, and
+[RELEASING.md](RELEASING.md) for how a release is made.

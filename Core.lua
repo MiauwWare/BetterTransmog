@@ -1,48 +1,186 @@
--- Initialization and setup logic
-local addon, ns = ...
+-- BetterTransmog: Core
+-- Saved data (defaults + v2 migration), the event bus, chat output and slash commands.
+-- See CLAUDE.md for the design rules every file must keep.
 
---- @type LibRu
-local LibRu = LibStub:GetLibrary("LibRu");
+local ADDON, ns = ...
 
-if not LibRu then
-    error("BetterTransmog dependency missing: LibRu");
+local BT = {}
+ns.BT = BT
+_G.BetterTransmog = BT -- public handle (debugging / other addons)
+
+ns.CREDIT = "Made with love by Miauwware (pookie)"
+ns.ISSUES_URL = "https://github.com/MiauwWare/BetterTransmog/issues"
+
+-- Character preview width limits (the slider in the settings).
+ns.PREVIEW_MIN, ns.PREVIEW_MAX = 450, 900
+
+ns.DEFAULTS = {
+    enhanceWindow = true,     -- movable + resizable transmog window, fluid layout, grid that grows with it
+    rememberPosition = true,  -- reopen the transmog window where it was (off: Blizzard's spot each time)
+    previewWidth = 450,       -- character preview width (ns.PREVIEW_MIN .. ns.PREVIEW_MAX)
+    outfitListCollapsed = false,
+    extendedZoom = true,      -- zoom the character preview further in and out
+    linkButton = true,        -- "Link outfit" button on the character preview
+    showMinimap = true,       -- minimap button (left-click: Outfits, right-click: settings)
+    minimapAngle = 225,       -- degrees around the minimap
+    showWhatsNew = false,     -- opt-in: open the What's new window once after an update (else a chat line)
+    window = {},              -- transmog window: left, top (UIParent coordinates), width, height
+    outfitsWindow = {},       -- Outfits window: point, relPoint, x, y, height
+    changelogWindow = {},     -- What's new window: point, relPoint, x, y, height
+    -- lastSeenVersion (no default): the addon version the player last logged in with
+    -- blizzMoveHandled (no default): BlizzMove was told once to leave the transmog window alone
+}
+
+---------------------------------------------------------------------------
+-- Utilities
+---------------------------------------------------------------------------
+
+function ns.Print(msg)
+    DEFAULT_CHAT_FRAME:AddMessage("|cffff80c0BetterTransmog|r: " .. tostring(msg))
 end
 
----@class BetterTransmog : LibRu.Module
----@field Modules {AccountDB: BetterTransmog.Modules.AccountDB, ChangeLog: BetterTransmog.Modules.ChangeLog, MinimapButton: BetterTransmog.Modules.MinimapButton, Settings: BetterTransmog.Modules.Settings, TransmogFrame: BetterTransmog.Modules.TransmogFrame}
-local Core = LibRu.Module.New("BetterTransmog", nil, nil)
-
-Core.Debug = true;
-
-if Core.Debug then
-    Core.LogContext:DisableLevels("INFO");
-end
-
--- Register LibRu in Core for easy access
-Core.Libs = {}
-Core.Libs.LibRu = LibRu;
-
-
-
--- Create a Global event frame
-Core.EventFrame = LibRu.Frames.EventFrame.New(CreateFrame("Frame"));
-
-Core.EventFrame:AddEvent("ADDON_LOADED", function (self, handle, event, addonName)
-    if addonName ~= Core:GetFullName() then return end
-
-    if not Core.Debug then
-        Core:SetLoggingEnabled(false, true);
+local function ApplyDefaults(target, defaults)
+    for k, v in pairs(defaults) do
+        if target[k] == nil then
+            target[k] = type(v) == "table" and CopyTable(v) or v
+        end
     end
+    return target
+end
 
-    --- Initialize the addon (core module and submodules)
-    Core:Initialize();
+function ns.Clamp(value, low, high)
+    if value < low then return low end
+    if value > high then return high end
+    return value
+end
 
-    self:RemoveEvent(handle);
+---------------------------------------------------------------------------
+-- Saved data: v2 -> v3
+---------------------------------------------------------------------------
+
+-- v2 kept its settings in nested tables (LibRu database + LibDBIcon). Keep what still means the same
+-- thing; window sizes and positions are reset (v3 measures them differently). Returns true if this
+-- was a v2 install.
+local function MigrateV2(db)
+    if db.TransmogFrame == nil and db.MinimapButton == nil and db.LastChangeLogVersion == nil then return false end
+    local old = db.TransmogFrame
+    if type(old) == "table" then
+        if type(old.CharacterPreviewFrameWidth) == "number" then
+            db.previewWidth = ns.Clamp(math.floor(old.CharacterPreviewFrameWidth + 0.5), ns.PREVIEW_MIN, ns.PREVIEW_MAX)
+        end
+        if old.RestoreFramePosition ~= nil then db.rememberPosition = old.RestoreFramePosition and true or false end
+    end
+    local minimap = db.MinimapButton
+    if type(minimap) == "table" then
+        if minimap.Hidden ~= nil then db.showMinimap = not minimap.Hidden end
+        if type(minimap.minimapPos) == "number" then db.minimapAngle = minimap.minimapPos % 360 end
+    end
+    if type(db.LastChangeLogVersion) == "string" and db.LastChangeLogVersion ~= "" and db.lastSeenVersion == nil then
+        db.lastSeenVersion = db.LastChangeLogVersion
+    end
+    db.TransmogFrame, db.MinimapButton, db.LastChangeLogVersion = nil, nil, nil
+    return true
+end
+
+---------------------------------------------------------------------------
+-- Events
+---------------------------------------------------------------------------
+
+local events = CreateFrame("Frame")
+local handlers = {}
+
+function ns.RegisterEvent(event, fn)
+    local list = handlers[event]
+    if not list then
+        list = {}
+        handlers[event] = list
+        events:RegisterEvent(event)
+    end
+    list[#list + 1] = fn
+end
+
+events:SetScript("OnEvent", function(_, event, ...)
+    local list = handlers[event]
+    for i = 1, #list do list[i](event, ...) end
 end)
 
-function Core:PrintAddonMessage(msg)
-    print("[" .. self:GetFullName(true) .. "]:|r " .. tostring(msg));
+-- Runs fn once Blizzard's transmog window exists (it is load-on-demand: usually on the first visit to
+-- a transmogrifier). Runs right away if it is already loaded.
+local transmogCallbacks = {}
+function ns.OnTransmogLoaded(fn)
+    if transmogCallbacks == nil then
+        fn(TransmogFrame)
+    else
+        transmogCallbacks[#transmogCallbacks + 1] = fn
+    end
 end
 
-ns.Core = Core;
+local function TransmogLoaded()
+    if transmogCallbacks == nil or not TransmogFrame then return end
+    local list = transmogCallbacks
+    transmogCallbacks = nil
+    for i = 1, #list do list[i](TransmogFrame) end
+end
 
+ns.RegisterEvent("ADDON_LOADED", function(_, name)
+    if name == ADDON then
+        ns.isNewInstall = BetterTransmogAccountDB == nil -- no "what's new" on a first install
+        local db = BetterTransmogAccountDB or {}
+        ns.migratedFromV2 = MigrateV2(db)
+        ns.db = ApplyDefaults(db, ns.DEFAULTS)
+        BetterTransmogAccountDB = ns.db
+        if ns.OnLoaded then ns.OnLoaded() end
+        if ns.Compat.IsAddOnLoaded(ns.Compat.TRANSMOG_ADDON) then TransmogLoaded() end
+    elseif name == ns.Compat.TRANSMOG_ADDON and ns.db then
+        TransmogLoaded()
+    end
+end)
+
+---------------------------------------------------------------------------
+-- Slash commands
+---------------------------------------------------------------------------
+
+local function Help()
+    ns.Print("Commands: /bt [settings] | outfits | changelog | reset | help")
+    ns.Print(("Running on WoW %s (interface %d)."):format(ns.Compat.flavor, ns.Compat.interface))
+end
+
+function ns.RunCommand(msg)
+    local cmd = strlower(strtrim(msg or ""))
+    if cmd == "" or cmd == "settings" or cmd == "options" or cmd == "config" then
+        if ns.OpenSettings then ns.OpenSettings() end
+    elseif cmd == "outfits" or cmd == "outfit" or cmd == "fits" then
+        if ns.ToggleOutfits then ns.ToggleOutfits() end
+    elseif cmd == "changelog" or cmd == "changes" or cmd == "whatsnew" or cmd == "news" then
+        if ns.ToggleChangelog then ns.ToggleChangelog() end
+    elseif cmd == "reset" then
+        if ns.ResetWindow then ns.ResetWindow() end
+    else
+        Help()
+    end
+end
+
+SLASH_BETTERTRANSMOG1 = "/bettertransmog"
+SLASH_BETTERTRANSMOG2 = "/bt"
+SlashCmdList.BETTERTRANSMOG = ns.RunCommand
+
+-- /rl (reload) was a v2 extra. Many addons provide it, so only add it when nobody else has.
+local function IsSlashTaken(command)
+    for key in pairs(SlashCmdList) do
+        local i = 1
+        local alias = _G["SLASH_" .. key .. i]
+        while alias do
+            if strlower(alias) == command then return true end
+            i = i + 1
+            alias = _G["SLASH_" .. key .. i]
+        end
+    end
+    return false
+end
+
+ns.RegisterEvent("PLAYER_LOGIN", function()
+    if not IsSlashTaken("/rl") then
+        SLASH_BETTERTRANSMOG_RELOAD1 = "/rl"
+        SlashCmdList.BETTERTRANSMOG_RELOAD = function() ReloadUI() end
+    end
+end)

@@ -1,0 +1,23 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/ ..\..\FrameXML\UI.xsd">
+	<!--
+		Custom rows for Blizzard's vertical settings list.
+		RULES (taint): these templates inherit NO Blizzard row template / row mixin and declare
+		NO scripts in XML. Blizzard's settings list builds rows inside protected calls and reads
+		them outside; borrowing Blizzard's row mixins makes those reads tainted (see CLAUDE.md).
+	-->
+
+	<!-- A line of text (credit). Fixed height, like Blizzard's rows. -->
+	<Frame name="BetterTransmogTextRowTemplate" mixin="BetterTransmogTextRowMixin" virtual="true">
+		<Size x="280" y="30"/>
+		<Layers>
+			<Layer level="OVERLAY">
+				<FontString parentKey="Text" inherits="GameFontHighlightSmall" justifyH="LEFT" justifyV="MIDDLE">
+					<Anchors>
+						<Anchor point="LEFT" x="37"/>
+						<Anchor point="RIGHT" x="-20"/>
+					</Anchors>
+				</FontString>
+			</Layer>
+		</Layers>
+	</Frame>
+</Ui>

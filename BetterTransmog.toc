@@ -1,31 +1,27 @@
-## Interface: 120000, 120001
+## Interface: 120107, 16001
 ## Title: BetterTransmog
-## Version: 2.0.6
-## Author: ru_the_dev (Pookie)
-## Notes: Enhances the Transmogrification with QoL features
+## Notes: A movable, resizable transmog window with a grid that grows with it, plus a compact Outfits window you can open anywhere. Made with love by Miauwware (pookie).
+## Author: Miauwware (pookie)
+## Version: @project-version@
+## IconTexture: Interface\AddOns\BetterTransmog\media\logo
 ## X-Category: Transmog
-## X-Wago-ID: O67DDgK3
 ## X-Curse-Project-ID: 1419088
-## DefaultState: Enabled
-## LoadOnDemand: 0
-## IconTexture: Interface\AddOns\BetterTransmog\Assets\logo
-## Dependencies: Blizzard_Collections, Blizzard_Transmog
-## OptionalDeps: BetterWardrobe
-
+## X-Wago-ID: O67DDgK3
 ## SavedVariables: BetterTransmogAccountDB
+## OptionalDeps: BetterWardrobe, BlizzMove, Plumber
+## AddonCompartmentFunc: BetterTransmog_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: BetterTransmog_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: BetterTransmog_OnAddonCompartmentLeave
 
-## Load Libraries
-Libs/Load.xml
-
-## Addon files
+Compat.lua
 Core.lua
-Modules/AccountDB.lua
-
-Modules/Compatibility/Load.xml
-
-Modules/SlashCommands.lua
-Modules/TransmogFrame/Load.xml
-Modules/MinimapButton.lua
-
-Modules/Settings.lua
-Modules/ChangeLog.lua
+Window.lua
+Layout.lua
+Extras.lua
+Integrations.lua
+Outfits.lua
+Minimap.lua
+ChangelogData.lua
+Changelog.lua
+Settings.xml
+Settings.lua

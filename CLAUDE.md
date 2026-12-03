@@ -1,0 +1,169 @@
+# BetterTransmog — project spec for AI assistants
+
+World of Warcraft addon for **Forever** and **Retail**, one TOC and one zip
+(`## Interface: 120107, 16001`). Forever runs the modern client with the same outfit-based transmog UI
+as Retail (`Blizzard_Transmog`, `C_TransmogOutfitInfo`, `TransmogFrame`); the frame tree and APIs are the
+same on both. No external libraries; plain Lua/XML + Blizzard API.
+Optional integrations: **BetterWardrobe**, **BlizzMove**, **Plumber** (see `Integrations.lua`).
+
+Version 3 is a rebuild from scratch of v2 (which used LibRu, LibDBIcon and a module system). v3 keeps
+v2's features except the "outfit swap mode" that repurposed Blizzard's transmog window (replaced by the
+Outfits window). Repository: https://github.com/MiauwWare/BetterTransmog — CurseForge `1419088`, Wago `O67DDgK3`.
+
+Author / credit: **Miauwware (pookie)** — "Made with love by Miauwware (pookie)" must stay in the TOC
+(`## Author`, `## Notes`) and the settings page (last row). Write the name exactly like that.
+
+## What it does (user requirements — do not regress)
+
+1. **Transmog window, at a transmogrifier** (setting "Enhance the transmog window", default on):
+   drag the title bar to move it, drag the bottom-right corner to resize it. Size and position are
+   remembered ("Remember window position" can turn the position part off).
+2. Every panel follows the window size; the **appearance grids** (Items, Sets, Custom Sets, and other
+   addons' tabs built on Blizzard's paged grid) get as many columns and rows as fit.
+3. **Character preview width** setting (450–900), applied live. **Outfit list collapse** arrow (remembered).
+4. **Extended zoom** on the character preview; **Link outfit** button (chat link of the previewed outfit).
+5. **Outfits window** usable anywhere: left-click wear, right-click lock/unlock, drag to action bars,
+   "show equipped gear" row, active/locked/cooldown shown. Disabled in combat and during combat/encounter
+   restrictions (by design: it calls the API directly, no secure buttons).
+6. Minimap button (left: Outfits, right: settings, Shift: what's new, drag: move) + Addon Compartment entry.
+7. **All settings are findable via the Options search box.**
+8. Works **together with BetterWardrobe** (no overlapping buttons, its tabs reflow too), Plumber and BlizzMove.
+9. **As lightweight as possible** (see Performance rules).
+
+## Taint (read before touching Window.lua / Layout.lua / Extras.lua)
+
+v2's worst bug was a taint error from opening Blizzard's transmog window from addon code. Rules:
+
+- **Never show, hide, ShowUIPanel/HideUIPanel or toggle `TransmogFrame` from addon code**, and never call
+  `UpdateUIPanelPositions` or other panel-manager functions. Only Blizzard opens and closes it.
+- Only `hooksecurefunc` and `HookScript` on Blizzard objects. **Never write fields or attributes on
+  Blizzard frames** (no `TransmogFrame.myThing = …`, no `SetAttribute`). Our state lives in file locals,
+  weak-keyed where keyed by Blizzard frames. In particular never set `centerFrameSkipAnchoring`: it is
+  read by the secure panel manager. Instead, Window.lua re-applies the position after `ShowUIPanel`,
+  `HideUIPanel` and `UpdateUIPanelPositions` (post-hooks).
+- Method calls that change layout (`SetPoint`, `SetSize`, `SetMovable`, `SetResizable`, `StartMoving`,
+  `SetTexCoord`) on these non-protected frames are fine and are what v2 did too.
+- `UpdateLayouts()` on Blizzard's paged grids is the one Blizzard method we call; only when the
+  column/row count or (after a resize ends) the view size changed.
+- The Outfits window is our own insecure frame calling `C_TransmogOutfitInfo` (not protected; its
+  `SecretArguments` only matter for secret values, which we never pass). It never opens TransmogFrame.
+- Secret values (12.0+): `C_Spell.GetSpellCooldown` can return secrets in combat. Check
+  `Compat.IsSecret(v)` **before** testing, comparing or doing maths with such values.
+- Settings rows: custom row templates inherit no Blizzard row template/mixin and declare no XML scripts.
+
+## Window sessions (Window.lua)
+
+- A session = one visit at a transmogrifier with "Enhance" on: starts in `TransmogFrame` OnShow (or
+  `PLAYER_INTERACTION_MANAGER_FRAME_SHOW` for `Transmogrifier`) **only if `C_Transmog.IsAtTransmogNPC()`**,
+  ends in OnHide. Outside a session the window is untouched — this is what keeps Plumber's no-NPC
+  mini outfit picker working.
+- On start: remember size/movable/resizable/clamped, `Layout.Apply`, apply saved size (clamped to bounds),
+  apply saved position if "Remember window position". On end: `Layout.Revert`, restore everything.
+- Position is stored as left/top in UIParent units (`frame:GetLeft() * frame:GetScale()`), applied as
+  `TOPLEFT` to UIParent `BOTTOMLEFT` divided by the scale. `SetUserPlaced(false)` after every move/size
+  (otherwise the client's layout cache restores it).
+- Resize bounds: min width = 4 + (outfit list ? 312 : 0) + preview width + wardrobe min (450, or 630
+  while the Situations tab is shown); min height 750; max = UIParent size minus the panel's
+  `checkFitExtraWidth/Height` (200/140), so Blizzard's scale-to-fit never shrinks the window.
+- Our buttons: drag handle over the title bar from x=84 to 64 px before the right edge (leaves the
+  close button and BetterWardrobe's toggle next to it free); settings cog at the title bar's left;
+  resize grip bottom-right; Link button bottom-left of the preview; collapse arrow at the preview's left
+  edge, vertically centered (BetterWardrobe uses the preview's top-left under the toggles).
+
+## Layout (Layout.lua)
+
+- Captures every changed region's points and size once, before the first change; `Revert` restores them.
+- Anchors (Blizzard values in parentheses): OutfitCollection TOPLEFT (2,-21) + BOTTOMLEFT (2,2);
+  DividerBar TOPRIGHT/BOTTOMRIGHT (2,0); OutfitList TOPLEFT (5,-102) + BOTTOMLEFT (5,108);
+  CharacterPreview to OutfitCollection's right edge (or the window's left edge when collapsed), width
+  from the setting; WardrobeCollection from the preview's TOPRIGHT to the window's BOTTOMRIGHT (-2,2);
+  TabContent TOPLEFT (0,-35) + BOTTOMRIGHT (0,2); its Background (±4) and Border (-11,12)/(6,-6).
+- The preview background atlas is cropped with `SetTexCoord` (cover, keep the bottom) instead of stretched.
+- Grid reflow: `SplitElementsIntoViewData` is post-hooked per paged grid to record the view size and a
+  columns×rows signature at each split. On TabContent size change / tab switch / grid OnShow (coalesced
+  to one `C_Timer.After(0)`): while the grip is dragged, `UpdateLayouts()` only if columns×rows changed;
+  otherwise if the view size changed at all. Cell size comes from the grid's `cachedTemplateInfos`
+  (smallest ≥32 px template; headers are full-width, spacers thin).
+
+## Performance rules
+
+- Zero work while idle: no OnUpdate, no tickers. (Exceptions only while the user interacts: minimap
+  button OnUpdate while dragging; the Outfits window listens to its events only while shown.)
+- Nothing is built at load except the event frame and the settings category. Transmog hooks are
+  installed when `Blizzard_Transmog` loads (`ns.OnTransmogLoaded`); the minimap button at
+  `PLAYER_LOGIN` (if enabled); the Outfits and What's new windows on first open.
+- Grid reflow is coalesced to once per frame and only re-lays out when the result would change
+  (re-laying out reloads every model on the page).
+- Changelog data is wrapped in `ns.GetChangelogData()` (built on first open); the window renders only
+  the selected version from pooled font strings.
+
+## Multi-client design
+
+- **`Compat.lua` is the only file that knows which client it runs on** (`flavor`/`isRetail`/`isForever`/
+  `interface`, addon API, secret values, outfit API availability, restrictions, `CanLinkOutfits`,
+  `SetResizeBounds`). Other files ask it; they never test `WOW_PROJECT_ID` or the build.
+- Detect by **capability**, not version. A missing API turns its feature off silently.
+- `DressUpFrameLinkingSupported` is defined by Blizzard_Transmog per client family; only ask after it loads.
+- Adding a client: its interface number on the TOC line, Compat branch if needed, the CI check in
+  `release.yml`, and RELEASING.md > Supported clients.
+
+## Files
+
+| File | Responsibility |
+|---|---|
+| `BetterTransmog.toc` | Metadata, SavedVariables, supported clients, compartment functions, load order (Compat → Core → Window → Layout → Extras → Integrations → Outfits → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
+| `Compat.lua` | Per-client differences (see Multi-client design). Loaded first; no events, no frames. |
+| `Core.lua` | DB defaults + v2 migration, event bus (`ns.RegisterEvent`), `ns.OnTransmogLoaded`, `ns.Print`, `ns.Clamp`, slash commands (`ns.RunCommand`), conditional `/rl`. |
+| `Window.lua` | Sessions, move/resize handles, bounds, position re-apply hooks, `ns.Window.Refresh/UpdateBounds/IsActive/IsSizing`, `ns.ResetWindow`. |
+| `Layout.lua` | Fluid anchors (apply/revert), preview width, background crop, outfit list collapse, grid reflow (`ns.Layout.Apply/Revert/Refresh/ScheduleReflow/MinWidth/DefaultWidth`). |
+| `Extras.lua` | Extended zoom (`ns.RefreshZoom`), Link outfit button (`ns.UpdateLinkButton`), title-bar settings cog. |
+| `Integrations.lua` | BlizzMove hand-off (once, `db.blizzMoveHandled`); one-time chat note for v2 upgraders whose Plumber outfit picker v2 had turned off (`ns.migratedFromV2`); why BetterWardrobe needs no code. |
+| `Outfits.lua` | Outfits window (`ns.ShowOutfits/ToggleOutfits`). |
+| `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`) + `BetterTransmog_OnAddonCompartment*` globals. |
+| `ChangelogData.lua` | **GENERATED** from `CHANGELOG.md` by `tools/make_changelog.py`. Never edit by hand. |
+| `Changelog.lua` | What's new window (`ns.ShowChangelog/ToggleChangelog`); after an update: one chat line, or the window if `showWhatsNew` (default **off**). |
+| `Settings.xml` / `Settings.lua` | Credit row template, settings category, copy-link popup, `ns.OpenSettings`. |
+| `media/logo.blp` | In-game icon (`## IconTexture`, minimap button). Shipped. |
+| `art/` | Screenshots for the CurseForge page. Not shipped. |
+| `.pkgmeta`, `.github/workflows/release.yml`, `CHANGELOG.md`, `RELEASING.md` | Packaging/release (how-to: `RELEASING.md`). |
+
+Shared state lives on the addon namespace `ns`; `_G.BetterTransmog` is a public handle (currently empty).
+
+## Saved data
+
+`BetterTransmogAccountDB` (account-wide):
+- Settings: `enhanceWindow`, `rememberPosition`, `previewWidth`, `extendedZoom`, `linkButton`, `showMinimap`, `showWhatsNew`.
+- UI state (no settings row): `outfitListCollapsed`, `minimapAngle`, `window` (`left`, `top`, `width`,
+  `height`), `outfitsWindow`, `changelogWindow`, `lastSeenVersion`, `blizzMoveHandled`.
+- v2 migration (`MigrateV2` in Core.lua, runs while v2 keys exist, then deletes them):
+  `TransmogFrame.CharacterPreviewFrameWidth` → `previewWidth`, `TransmogFrame.RestoreFramePosition` →
+  `rememberPosition`, `MinimapButton.Hidden` → `showMinimap`, `MinimapButton.minimapPos` → `minimapAngle`,
+  `LastChangeLogVersion` → `lastSeenVersion`. v2 sizes/positions are dropped on purpose.
+- New settings: add to `ns.DEFAULTS` (Core.lua) and a `Proxy(...)` row in Settings.lua.
+
+## Slash commands
+
+`/bt` or `/bettertransmog` → settings · `outfits` · `changelog` · `reset` (window size/position) · `help`.
+`/rl` reloads the UI, only registered when no other addon owns `/rl` at login.
+
+## Releasing (CurseForge + Wago)
+
+**Follow [RELEASING.md](RELEASING.md)**. Pushing a release tag publishes to all players: never tag or
+push a release, and never push to `main`, without the user's explicit go-ahead for that version.
+
+### Changelog (single source: `CHANGELOG.md`)
+
+Feeds CurseForge/Wago (`.pkgmeta` manual-changelog) and the in-game What's new window via the generated
+`ChangelogData.lua`. Write notes for players, in the supported Markdown subset (see the script's
+docstring): `## vX.Y.Z (date)`, `### New/Improved/Fixed/Removed`, `-` bullets (2-space nesting),
+paragraphs, `**bold**`, `` `code` ``. No images. New work goes under `## Unreleased`. Always regenerate
+after editing (`python tools/make_changelog.py`).
+
+## Conventions
+
+- Guard APIs that might not exist on this client. Language-server warnings on guarded fallbacks and on
+  Blizzard globals (`CreateSettingsButtonInitializer`, `TransmogFrame`, …) are expected.
+- Chat output via `ns.Print`. Only edit inside `BetterTransmog/` (the AddOns folder holds third-party addons).
+- Blizzard UI source for both clients: https://github.com/Gethe/wow-ui-source (branch `live` for Retail,
+  `forever` for WoW Forever). Check frame keys/anchors there before relying on them.
+- Testing is manual in game (`/reload`), on **both** clients before a release (RELEASING.md step 3).
