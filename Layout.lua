@@ -151,9 +151,14 @@ local function CellSignature(pc, width, height)
         end
     end
     if not cellW then return nil end
-    local xPad, yPad = pc.xPadding or 0, pc.yPadding or 0
+    local layout = pc.viewLayout
+    local xPad = (layout and layout.primarySizePadding) or pc.xPadding or 0
+    local yPad = (layout and layout.secondarySizePadding) or pc.yPadding or 0
+    -- Same maths as Blizzard's split (BasePagedGridContentFrameMixin): padding sits between columns,
+    -- but every row takes height + padding, the last one included. Counting rows like columns would
+    -- think one more row fits near the edge, and the last row would overlap the page buttons.
     local cols = math.floor((width + xPad) / (cellW + xPad))
-    local rows = math.floor((height + yPad) / ((cellH or 1) + yPad))
+    local rows = math.floor(height / ((cellH or 1) + yPad))
     return cols * 1000 + rows
 end
 
@@ -175,11 +180,48 @@ local function IsPagedGrid(pc)
     return type(pc) == "table" and pc.UpdateLayouts and pc.SplitElementsIntoViewData and pc.ViewFrames ~= nil
 end
 
+-- Blizzard's grids fill their whole frame with the view (setAllPoints) and put the page buttons on top
+-- of its bottom edge: at Blizzard's one window height the space left under the last row happens to
+-- hold them; at other heights the last row runs into them. During a session the view ends above the
+-- buttons instead. Its bottom may reach yPadding into them: the last row's padding is empty space.
+-- Only for grids laid out like that (one view filling the grid, page buttons inside it).
+local function FillsGrid(pc, view)
+    if view:GetNumPoints() == 0 then return false end
+    for i = 1, view:GetNumPoints() do
+        local _, relTo = view:GetPoint(i)
+        if relTo ~= pc then return false end
+    end
+    return true
+end
+
+local function FitViewAbovePaging(pc)
+    local view, paging = pc.ViewFrames[1], pc.PagingControls
+    if not (view and paging and #pc.ViewFrames == 1) then return end
+    if not original[view] and not FillsGrid(pc, view) then return end
+    if not original[view] then
+        -- The view now also follows the page buttons' height: reflow when it changes.
+        view:HookScript("OnSizeChanged", function() if applied then Layout.ScheduleReflow() end end)
+    end
+    Capture(view)
+    view:ClearAllPoints()
+    view:SetPoint("TOPLEFT", pc, "TOPLEFT", 0, 0)
+    view:SetPoint("RIGHT", pc, "RIGHT", 0, 0)
+    view:SetPoint("BOTTOM", paging, "TOP", 0, -(pc.yPadding or 0))
+end
+
+local function RestoreViews()
+    for pc in pairs(hooked) do
+        local view = pc.ViewFrames and pc.ViewFrames[1]
+        if view and original[view] then Restore(view) end
+    end
+end
+
 local function Track(pc)
     if hooked[pc] then return end
     hooked[pc] = true
     hooksecurefunc(pc, "SplitElementsIntoViewData", OnSplit)
     pc:HookScript("OnShow", Layout.ScheduleReflow)
+    if applied then FitViewAbovePaging(pc) end
 end
 
 -- exact: re-lay out on any size change (resize finished, setting changed). Otherwise (while the grip
@@ -343,6 +385,7 @@ function Layout.Apply(f)
     if background and backgroundAtlas == nil then backgroundAtlas = background.GetAtlas and background:GetAtlas() or false end
     applied = true
     ApplyAnchors()
+    for pc in pairs(hooked) do FitViewAbovePaging(pc) end
     if collapseButton then collapseButton:Show() end
     Layout.ScheduleReflow()
 end
@@ -357,6 +400,7 @@ function Layout.Revert(f)
         if backgroundAtlas then background:SetAtlas(backgroundAtlas, true) else background:SetTexCoord(0, 1, 0, 1) end
     end
     RestoreAll(Regions(f))
+    RestoreViews()
 end
 
 -- A setting changed (outfit list collapsed, preview width).
