@@ -57,14 +57,3 @@ found with the Options search box. Settings are saved for your whole account.
   note, and can change it back in BlizzMove).
 
 Using another addon that doesn't get along with BetterTransmog? Please let me know.
-
-## Feedback and bugs
-
-Please use the [GitHub issues page](https://github.com/MiauwWare/BetterTransmog/issues) (there is also a
-link in the settings). For a bug, include the Lua error if there is one (`/console scriptErrors 1`) and
-your other addons.
-
-## For developers
-
-See [CLAUDE.md](CLAUDE.md) for how the addon is built and the rules it follows, and
-[RELEASING.md](RELEASING.md) for how a release is made.
