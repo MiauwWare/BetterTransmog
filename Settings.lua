@@ -116,7 +116,7 @@ local function BuildSettings()
 
     Button("Outfits window", "Open outfits", function() ns.ShowOutfits() end,
         "A small window to switch between your saved outfits anywhere, no transmogrifier needed. "
-        .. "Left-click wears an outfit, right-click locks it, drag puts it on your action bars.\n\n"
+        .. "Left-click wears an outfit, drag puts it on your action bars. It closes during combat.\n\n"
         .. "Also: left-click the minimap button or type /bt outfits.")
 
     Settings.CreateCheckbox(category,

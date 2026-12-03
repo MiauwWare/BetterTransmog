@@ -8,7 +8,7 @@ Version 3 is a complete rebuild: same idea, cleaner and lighter, and now on WoW 
 
 - **WoW Forever and Retail** from the same download.
 - **Outfits window**: switch between your saved outfits anywhere, no transmogrifier needed. Open it with a left-click on the minimap button or `/bt outfits`.
-  - Left-click an outfit to wear it, right-click to lock or unlock it, drag it onto your action bars.
+  - Left-click an outfit to wear it, drag it onto your action bars. It closes during combat and comes back after.
   - Shows which outfit you are wearing, which one is locked, and the outfit swap cooldown.
   - Replaces the old "outfit swap mode", which opened Blizzard's transmog window and could cause errors in combat.
 - **Hide the outfit list** in the transmog window with the arrow on the left of the character preview, for a wider appearance grid. Remembered.

@@ -11,7 +11,7 @@ function ns.GetChangelogData()
 			{ "h", "New" },
 			{ "li", 1, "|cffffd100WoW Forever and Retail|r from the same download." },
 			{ "li", 1, "|cffffd100Outfits window|r: switch between your saved outfits anywhere, no transmogrifier needed. Open it with a left-click on the minimap button or |cff8fd3ff/bt outfits|r." },
-			{ "li", 2, "Left-click an outfit to wear it, right-click to lock or unlock it, drag it onto your action bars." },
+			{ "li", 2, "Left-click an outfit to wear it, drag it onto your action bars. It closes during combat and comes back after." },
 			{ "li", 2, "Shows which outfit you are wearing, which one is locked, and the outfit swap cooldown." },
 			{ "li", 2, "Replaces the old \"outfit swap mode\", which opened Blizzard's transmog window and could cause errors in combat." },
 			{ "li", 1, "|cffffd100Hide the outfit list|r in the transmog window with the arrow on the left of the character preview, for a wider appearance grid. Remembered." },
