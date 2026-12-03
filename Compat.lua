@@ -1,0 +1,109 @@
+-- BetterTransmog: Compat
+-- The ONLY place that knows which WoW client the addon runs on. Every difference between clients is
+-- answered here; the other files ask ns.Compat and never test the client themselves.
+--
+-- Supported: WoW Forever (## Interface 16xxx) and Retail (## Interface 12xxxx). Both run the modern
+-- client with the same outfit-based transmog UI (Blizzard_Transmog, C_TransmogOutfitInfo), so today
+-- almost nothing differs. Rule of thumb: detect by capability (does the API exist?), not by version,
+-- and make unknown cases harmless (a missing API turns the feature off, it never errors).
+
+local _, ns = ...
+
+local Compat = {}
+ns.Compat = Compat
+
+local interface = select(4, GetBuildInfo()) or 0
+
+Compat.interface = interface
+Compat.isForever = interface >= 16000 and interface < 20000
+Compat.isRetail = not Compat.isForever and WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
+-- Short client name, for chat output / bug reports.
+Compat.flavor = Compat.isRetail and "Retail" or Compat.isForever and "Forever" or "Classic"
+
+---------------------------------------------------------------------------
+-- AddOns
+---------------------------------------------------------------------------
+
+local C_AddOns = C_AddOns
+Compat.IsAddOnLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+Compat.GetAddOnMetadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+
+-- Blizzard's transmog window lives in this load-on-demand addon (TransmogFrame).
+Compat.TRANSMOG_ADDON = "Blizzard_Transmog"
+
+---------------------------------------------------------------------------
+-- Secret values (12.0+)
+---------------------------------------------------------------------------
+
+-- Some APIs return "secret" values during combat that addon code must not compare or do maths with.
+Compat.IsSecret = issecretvalue or function() return false end
+
+---------------------------------------------------------------------------
+-- Outfits
+---------------------------------------------------------------------------
+
+local OutfitInfo = C_TransmogOutfitInfo
+local TRIGGER = Enum and Enum.TransmogSituationTrigger
+local outfitConsts = Constants and Constants.TransmogOutfitDataConsts
+
+-- The Outfits window needs these; without them it stays off (and says so).
+Compat.hasOutfits = type(OutfitInfo) == "table" and OutfitInfo.GetOutfitsInfo ~= nil
+    and OutfitInfo.ChangeDisplayedOutfit ~= nil and OutfitInfo.ClearDisplayedOutfit ~= nil
+    and TRIGGER ~= nil and TRIGGER.Manual ~= nil
+
+Compat.MANUAL_TRIGGER = TRIGGER and TRIGGER.Manual
+-- The "change outfit" spell: its cooldown is the outfit swap cooldown.
+Compat.OUTFIT_SPELL_ID = outfitConsts and outfitConsts.EQUIP_TRANSMOG_OUTFIT_MANUAL_SPELL_ID or 1247613
+Compat.hasOutfitTooltip = GameTooltip and GameTooltip.SetOutfit ~= nil
+
+function Compat.IsAtTransmogNPC()
+    return C_Transmog ~= nil and C_Transmog.IsAtTransmogNPC ~= nil and C_Transmog.IsAtTransmogNPC() or false
+end
+
+-- Outfit links in chat. DressUpFrameLinkingSupported comes from Blizzard_Transmog, so only ask
+-- once the transmog window is loaded.
+function Compat.CanLinkOutfits()
+    if not (C_TransmogCollection and C_TransmogCollection.GetCustomSetHyperlinkFromItemTransmogInfoList) then
+        return false
+    end
+    if DressUpFrameLinkingSupported then return DressUpFrameLinkingSupported() and true or false end
+    return true
+end
+
+---------------------------------------------------------------------------
+-- Restrictions (combat / boss encounters)
+---------------------------------------------------------------------------
+
+local Restricted = C_RestrictedActions
+local RESTRICTION_TYPES = {}
+if Restricted and Restricted.IsAddOnRestrictionActive and Enum and Enum.AddOnRestrictionType then
+    local types = Enum.AddOnRestrictionType
+    if types.Combat then RESTRICTION_TYPES[#RESTRICTION_TYPES + 1] = types.Combat end
+    if types.Encounter then RESTRICTION_TYPES[#RESTRICTION_TYPES + 1] = types.Encounter end
+end
+
+-- ADDON_RESTRICTION_STATE_CHANGED exists where the restriction API does.
+Compat.hasRestrictionEvent = #RESTRICTION_TYPES > 0
+
+-- True while addon actions on outfits should wait: in combat, or while a combat / encounter
+-- restriction is active.
+function Compat.IsRestricted()
+    if InCombatLockdown() then return true end
+    for i = 1, #RESTRICTION_TYPES do
+        if Restricted.IsAddOnRestrictionActive(RESTRICTION_TYPES[i]) then return true end
+    end
+    return false
+end
+
+---------------------------------------------------------------------------
+-- Frames
+---------------------------------------------------------------------------
+
+function Compat.SetResizeBounds(frame, minW, minH, maxW, maxH)
+    if frame.SetResizeBounds then
+        frame:SetResizeBounds(minW, minH, maxW, maxH)
+    else
+        frame:SetMinResize(minW, minH)
+        frame:SetMaxResize(maxW, maxH)
+    end
+end

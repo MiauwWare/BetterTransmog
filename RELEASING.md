@@ -1,0 +1,229 @@
+# Releasing BetterTransmog
+
+How to publish a new version to CurseForge, Wago (and GitHub Releases). Written for both humans and AI
+assistants: follow the steps in order.
+
+Publishing is automatic once a version tag is pushed: the GitHub Action in
+`.github/workflows/release.yml` checks the changelog, then runs the
+[BigWigsMods packager](https://github.com/BigWigsMods/packager), which zips the addon, uploads it to
+CurseForge and Wago for **WoW Forever and Retail** (one file, tagged with every client on the TOC's
+`## Interface:` line) and creates a GitHub release.
+
+- Repository: https://github.com/MiauwWare/BetterTransmog
+- CurseForge project id: `1419088` (in `BetterTransmog.toc` as `## X-Curse-Project-ID`)
+- Wago project id: `O67DDgK3` (in `BetterTransmog.toc` as `## X-Wago-ID`)
+
+> **AI assistants:** pushing a tag publishes to every player. Never create or push a release tag, and never
+> push to `main`, without the user's explicit go-ahead for that specific version. Prepare everything (steps
+> 1–4), show the user what will be released, and ask before step 5.
+
+---
+
+## Quick reference
+
+```sh
+# on main, everything for the release merged and tested
+#  1. CHANGELOG.md: rename "## Unreleased" to "## v3.0.0 (2026-12-24)"
+python tools/make_changelog.py            # regenerate ChangelogData.lua
+python tools/make_changelog.py --check    # must print nothing and exit 0
+git add CHANGELOG.md ChangelogData.lua
+git commit -m "Release v3.0.0"
+git tag -a v3.0.0 -m "v3.0.0"
+git push origin main
+git push origin v3.0.0                    # this starts the release
+```
+
+---
+
+## 1. Pick the version number
+
+Tags look like `vMAJOR.MINOR.PATCH`, e.g. `v3.0.0`. The tag becomes the version players see in game
+(`## Version: @project-version@` is filled in from the tag when the addon is packaged).
+
+| Change | Bump | Example |
+|---|---|---|
+| Bug fixes only | PATCH | `v3.0.0` → `v3.0.1` |
+| New features, nothing removed | MINOR | `v3.0.1` → `v3.1.0` |
+| Breaking change (saved data reset, removed feature) | MAJOR | `v3.1.0` → `v4.0.0` |
+
+Never reuse a version that was already published. Existing tags: `git tag` (v2 tags were written
+`V2.0.x` with a capital V; from v3 on, tags are lowercase `vX.Y.Z`, which is what the workflow listens to).
+
+**Test builds:** a tag containing `beta` (e.g. `v3.0.0-beta1`) is uploaded to CurseForge as a *beta*
+file. Tags containing `-alpha` are **not** published (the workflow skips them).
+
+## 2. Get the code onto `main`
+
+Releases are made from `main`. Merge any feature branch first:
+
+```sh
+git checkout main
+git pull
+git merge <feature-branch>
+```
+
+## 3. Test in game
+
+Test on **both** clients: `_forever_/Interface/AddOns/BetterTransmog` and `_retail_/Interface/AddOns/BetterTransmog`
+(copy the folder, or link it: `mklink /J` from an admin prompt). `/bt help` prints which client the
+addon thinks it is on. `/reload`, and check at least:
+
+- [ ] No Lua errors on login or `/reload` (turn on `/console scriptErrors 1`).
+- [ ] At a transmogrifier: drag the title bar to move the window, drag the bottom-right corner to
+      resize it. The appearance grid gains/loses columns and rows (Items, Sets, Custom Sets tabs).
+- [ ] Close and reopen at the NPC: same size and position. Turn "Remember window position" off: it
+      opens in Blizzard's spot. `/bt reset` puts it back to the default size.
+- [ ] Open the Character window (or another panel) while the transmog window is open: the transmog
+      window stays where you put it.
+- [ ] Preview width slider changes the preview live; the background is cropped, not stretched.
+- [ ] Collapse/expand the outfit list (arrow left of the preview); the Situations tab still fits.
+- [ ] Extended zoom: the mouse wheel zooms further in and out. Link outfit puts a link in chat.
+- [ ] Settings cog in the title bar opens the settings without closing the transmog window.
+- [ ] Turn "Enhance the transmog window" off and on while it is open: it switches between Blizzard's
+      layout and ours without errors.
+- [ ] Outfits window (`/bt outfits`): left-click wears, right-click locks (sparkles), dragging to an
+      action bar works, "show equipped gear" works, the cooldown swirl shows. In combat: rows greyed
+      out, no errors.
+- [ ] Minimap button: left-click outfits, right-click settings, Shift-click what's new, drag works.
+      The Addon Compartment entry works the same.
+- [ ] `/bt changelog` shows the new notes correctly.
+- [ ] Esc > Options > AddOns > BetterTransmog opens; searching "transmog" / "outfit" / "zoom" finds
+      the settings.
+- [ ] With **BetterWardrobe**: no overlapping buttons; its tabs reflow when resizing; its UI toggle works.
+- [ ] With **Plumber**: its outfit picker (no NPC) still opens small; at the NPC our layout applies.
+- [ ] With **BlizzMove**: one chat note; BlizzMove no longer moves the transmog window.
+- [ ] Anything specific to the changes in this release.
+
+## 4. Update the changelog
+
+`CHANGELOG.md` is the **only** place release notes are written. It is shown on CurseForge *and* in the
+in-game What's new window (through the generated `ChangelogData.lua`).
+
+1. Rename the `## Unreleased` heading to the version and today's date:
+
+   ```markdown
+   ## v3.0.0 (2026-12-24)
+   ```
+
+   The heading must match the tag **exactly** (including the `v`, and `-beta1` for a beta).
+2. Read the notes as a player would: short, what changed for *them*. Group them under `### New`,
+   `### Improved`, `### Fixed` or `### Removed` (these get colors in game). Supported formatting:
+   `-` bullets (indent 2 spaces to nest), paragraphs, `**bold**`, `` `code` ``.
+3. Regenerate and verify:
+
+   ```sh
+   python tools/make_changelog.py
+   python tools/make_changelog.py --check
+   ```
+
+   `--check` exits with an error if `ChangelogData.lua` is out of date. Never edit `ChangelogData.lua`
+   by hand.
+4. Optional: `/reload` in game and look at `/bt changelog`.
+5. Commit both files:
+
+   ```sh
+   git add CHANGELOG.md ChangelogData.lua
+   git commit -m "Release v3.0.0"
+   ```
+
+## 5. Tag and push (this publishes)
+
+```sh
+git tag -a v3.0.0 -m "v3.0.0"
+git push origin main
+git push origin v3.0.0
+```
+
+Push the tag by name. `git push --follow-tags` only pushes *annotated* tags, so a plain `git tag v3.0.0`
+would never reach GitHub, and nothing would be published.
+
+## 6. Check that it went out
+
+1. GitHub → **Actions** → the *Release* run for the tag must be green
+   (or `gh run list --workflow release.yml` / `gh run watch`).
+2. CurseForge project → **Files**: the new file is there with game versions for **both** WoW Forever
+   and Retail, and the changelog is shown. Files can take a few minutes to be approved and appear.
+   Same on Wago (https://addons.wago.io).
+3. GitHub → **Releases**: a release for the tag with the zip.
+4. Optional: install the CurseForge zip in a clean AddOns folder and log in. The version in game (and in
+   the What's new window, "Installed:") must be the tag.
+
+After the release, new work goes under a fresh `## Unreleased` heading at the top of `CHANGELOG.md`.
+
+---
+
+## Troubleshooting
+
+**"Check in-game changelog" failed.** Its log says why:
+
+- *ChangelogData.lua is out of date*: run `python tools/make_changelog.py`, commit.
+- *newest heading is 'Unreleased' / 'v2.0.9' but the release tag is 'v3.0.0'*: fix the heading in
+  `CHANGELOG.md`, regenerate, commit.
+
+Then move the tag to the fixed commit (nothing was published, so this is safe):
+
+```sh
+git tag -d v3.0.0
+git push origin :refs/tags/v3.0.0
+git tag -a v3.0.0 -m "v3.0.0"
+git push origin main
+git push origin v3.0.0
+```
+
+**Packager failed uploading to CurseForge or Wago.** Usually an API token: create a new one
+(CurseForge: https://legacy.curseforge.com/account/api-tokens, Wago: https://addons.wago.io/account/apikeys)
+and update the repository secret `CF_API_KEY` or `WAGO_API_TOKEN` (GitHub → Settings → Secrets and
+variables → Actions). Then re-run the failed job in GitHub Actions.
+
+**"Check supported clients in TOC" failed.** The `## Interface:` line in `BetterTransmog.toc` lost its
+Forever (16xxx) or Retail (12xxxx) number. Put it back (see Supported clients).
+
+**File shows the wrong game version on CurseForge**, or the packager log says
+`No CurseForge game version match for "…"`: the interface number on the TOC line is not one CurseForge
+knows yet (the packager then uses the closest older one). Usually fine for a new PTR build; otherwise
+correct the number.
+
+---
+
+## Supported clients
+
+One TOC, one zip. `BetterTransmog.toc` lists every client it supports on one line:
+
+```
+## Interface: 120107, 16001
+```
+
+| Number | Client | CurseForge game version |
+|---|---|---|
+| `12xxxx` | Retail (Midnight) | WoW Retail |
+| `16xxx` | WoW Forever | WoW Forever |
+
+**When a client patches**, its interface number changes and players on that client see the addon as
+*out of date* until a release carries the new number. Get the current number in game:
+
+```
+/dump select(4, GetBuildInfo())
+```
+
+Add it to the line (keep the previous one while a patch rolls out, or for a live PTR), test on that client,
+and release a patch version. Remove numbers that are no longer live.
+
+Client-specific code lives only in `Compat.lua` (see CLAUDE.md > Multi-client design).
+
+**A broken version went out.** Don't delete or reuse the version: fix the problem and release the next
+patch version (e.g. `v3.0.1`). If needed, mark the bad file as archived on CurseForge.
+
+---
+
+## One-time setup
+
+Only needed once per repository. v2 was packaged by hand, so check these before the first v3 release.
+
+1. `BetterTransmog.toc` has `## X-Curse-Project-ID: 1419088` and `## X-Wago-ID: O67DDgK3`.
+2. Create a CurseForge API token: https://legacy.curseforge.com/account/api-tokens
+3. Create a Wago Addons API token: https://addons.wago.io/account/apikeys
+4. In the GitHub repository: Settings → Secrets and variables → Actions → new secrets `CF_API_KEY`
+   (CurseForge token) and `WAGO_API_TOKEN` (Wago token). The GitHub release uses the built-in
+   `GITHUB_TOKEN`; nothing to set up. A missing token only skips that site.
+5. `.pkgmeta` controls the zip: files in its `ignore` list (docs for developers, `tools/`, `art/`,
+   `.github/`) are not shipped. Add new developer-only files there.

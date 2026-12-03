@@ -1,24 +1,13 @@
-# Lua
-*.luac
+# Packager output
+.release/
+*.zip
 
-# IDE
+# Local tooling
+.venv/
 .vscode/
 .idea/
-*.swp
-*.swo
-*~
-
-# venv
-.venv/
+__pycache__/
 
 # OS
 .DS_Store
 Thumbs.db
-
-# Build artifacts
-bin/
-obj/
-dist/
-
-# Addon specific
-*.zip

@@ -1,0 +1,23 @@
+name: Feedback
+description: Share what you think of BetterTransmog, good or bad.
+title: "[Feedback] "
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        All feedback is welcome: what you like, what's confusing, what could be easier. For a specific problem, a **Bug report** helps more; for a concrete new idea, use **Feature request**.
+
+  - type: textarea
+    id: feedback
+    attributes:
+      label: Your feedback
+      placeholder: "Example: The Outfits window is great, but I didn't know you could right-click to lock an outfit."
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: BetterTransmog version (optional)
+      placeholder: "v3.0.0"
