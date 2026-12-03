@@ -16,7 +16,8 @@ Made with love by Miauwware (pookie).
 - **Resize it**: drag the bottom-right corner. The appearance grid (Items, Sets, Custom Sets) gets as
   many columns and rows as fit. BetterWardrobe's tabs grow with it too.
 - **Remembers** its size and position, also while other windows open and close next to it.
-- **Character preview width**: drag the preview's right edge to make the model narrower for a bigger grid, or wider to see more detail.
+- **Character preview width**: drag the preview's right edge to make the model narrower for a bigger
+  grid, or wider to see more detail (or use the slider in the settings).
 - **Hide the outfit list** with the arrow on the left of the character preview.
 - **Extended zoom**: zoom the character preview further in and out.
 - **Link outfit**: put a link to the outfit you are working on into chat.
@@ -27,10 +28,11 @@ Made with love by Miauwware (pookie).
 Open it with a left-click on the minimap button, from the addons menu next to the minimap, or with
 `/bt outfits`.
 
-- **Left-click** an outfit to wear it, **right-click** to lock or unlock it, **drag** it onto your action bars.
+- **Left-click** an outfit to wear it (click it again to take it off), **drag** it onto your action bars.
 - "Show equipped gear" to switch back to your own gear.
-- Shows which outfit you are wearing, which one is locked, and the swap cooldown.
-- Not available in combat.
+- Shows which outfit you are wearing, which one is locked, and the swap cooldown. Lock outfits in
+  Blizzard's transmog window.
+- Closes when combat starts and comes back after.
 
 ## Commands
 
