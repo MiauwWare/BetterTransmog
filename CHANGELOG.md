@@ -1,6 +1,6 @@
 # BetterTransmog
 
-## Unreleased
+## v3.0.0 (2026-12-03)
 
 Version 3 is a complete rebuild: same idea, cleaner and lighter, and now on WoW Forever too.
 

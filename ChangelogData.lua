@@ -6,7 +6,7 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
-		{ version = "Unreleased", date = nil, blocks = {
+		{ version = "v3.0.0", date = "2026-12-03", blocks = {
 			{ "p", "Version 3 is a complete rebuild: same idea, cleaner and lighter, and now on WoW Forever too." },
 			{ "h", "New" },
 			{ "li", 1, "|cffffd100WoW Forever and Retail|r from the same download." },
