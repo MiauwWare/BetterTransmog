@@ -407,10 +407,10 @@ ns.RegisterEvent("PLAYER_LOGIN", function()
 
     C_Timer.After(3, function()
         if db.showWhatsNew then
-            ns.Print(("Updated to %s. Here's what's new (reopen any time with /bt changelog)."):format(version))
+            ns.Print(("Updated to %s. Here's what's new (reopen any time with /btm changelog)."):format(version))
             ns.ShowChangelog()
         else
-            ns.Print(("Updated to %s. Type /bt changelog to see what's new."):format(version))
+            ns.Print(("Updated to %s. Type /btm changelog to see what's new."):format(version))
         end
     end)
 end)

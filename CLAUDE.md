@@ -158,7 +158,8 @@ Shared state lives on the addon namespace `ns`; `_G.BetterTransmog` is a public 
 
 ## Slash commands
 
-`/bt` or `/bettertransmog` → settings · `outfits` · `changelog` · `reset` (window size/position) · `help`.
+`/btm` or `/bettertransmog` → Outfits window (also `outfits`) · `settings` · `changelog` · `reset` (window
+size/position) · `help`. `/bt` was dropped after v3.0.0 (Bartender uses it).
 `/rl` reloads the UI, only registered when no other addon owns `/rl` at login.
 
 ## Releasing (CurseForge + Wago)
