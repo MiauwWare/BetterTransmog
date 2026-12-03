@@ -82,8 +82,13 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 - Grid reflow: `SplitElementsIntoViewData` is post-hooked per paged grid to record the view size and a
   columns×rows signature at each split. On TabContent size change / tab switch / grid OnShow (coalesced
   to one `C_Timer.After(0)`): while the grip is dragged, `UpdateLayouts()` only if columns×rows changed;
-  otherwise if the view size changed at all. Cell size comes from the grid's `cachedTemplateInfos`
-  (smallest ≥32 px template; headers are full-width, spacers thin).
+  otherwise if the view size changed at all. Rows = ⌊viewH / (cellH + yPad)⌋ (Blizzard's split: every
+  row includes its padding); columns = ⌊(viewW + xPad) / (cellW + xPad)⌋. Cell size comes from the
+  grid's `cachedTemplateInfos` (smallest ≥32 px template; headers are full-width, spacers thin).
+- Blizzard's grid `View` is `setAllPoints` on the grid with the `PagingControls` drawn over its bottom
+  (fits only at Blizzard's fixed height). During a session the view (only when it fills the grid,
+  one view, paging controls present) ends at the paging controls' TOP minus `yPadding`; captured and
+  restored like the other regions.
 
 ## Performance rules
 
