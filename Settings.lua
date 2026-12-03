@@ -98,7 +98,8 @@ local function BuildSettings()
         sliderOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right)
     end
     Settings.CreateSlider(category, widthSetting, sliderOptions,
-        "Width of the character model in the transmog window. Narrower leaves more room for the appearance grid.")
+        "Width of the character model in the transmog window. Narrower leaves more room for the appearance grid.\n\n"
+        .. "You can also drag the right edge of the character preview.")
 
     Settings.CreateCheckbox(category,
         Proxy("extendedZoom", Settings.VarType.Boolean, "Extended zoom", ns.RefreshZoom),

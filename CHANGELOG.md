@@ -11,6 +11,7 @@ Version 3 is a complete rebuild: same idea, cleaner and lighter, and now on WoW 
   - Left-click an outfit to wear it, drag it onto your action bars. It closes during combat and comes back after.
   - Shows which outfit you are wearing, which one is locked, and the outfit swap cooldown.
   - Replaces the old "outfit swap mode", which opened Blizzard's transmog window and could cause errors in combat.
+- **Drag the character preview's right edge** to make it wider or narrower; the appearance grid takes the rest. Remembered (the slider in the settings still works too).
 - **Hide the outfit list** in the transmog window with the arrow on the left of the character preview, for a wider appearance grid. Remembered.
 - **Addon menu**: BetterTransmog is in the addons menu next to the minimap, also when the minimap button is hidden.
 
