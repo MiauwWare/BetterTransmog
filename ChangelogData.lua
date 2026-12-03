@@ -6,7 +6,7 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
-		{ version = "Unreleased", date = nil, blocks = {
+		{ version = "v3.0.1", date = "2026-12-03", blocks = {
 			{ "h", "Improved" },
 			{ "li", 1, "|cffffd100The command is now |cff8fd3ff/btm|r|r instead of |cff8fd3ff/bt|r, which Bartender also uses. |cff8fd3ff/bettertransmog|r still works." },
 			{ "li", 1, "|cff8fd3ff/btm|r on its own now opens the Outfits window. Use |cff8fd3ff/btm settings|r for the settings." },
