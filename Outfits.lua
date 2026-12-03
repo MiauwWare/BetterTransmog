@@ -1,12 +1,15 @@
 -- BetterTransmog: Outfits window
 -- A small window, usable anywhere, to switch between your saved transmog outfits (no transmogrifier
--- needed). It does what the outfit icons in Blizzard's transmog window do:
---   left-click = wear, right-click = lock / unlock, drag = put it on an action bar.
+-- needed): left-click = wear (again = take it off), drag = put it on an action bar.
 --
--- It calls C_TransmogOutfitInfo directly (not protected), from our own insecure frame. It never opens
--- Blizzard's transmog window (that is what caused v2's taint errors). Switching is turned off in combat
--- and while a combat / encounter restriction is active.
--- Nothing is built until the window first opens; it only listens to events while shown.
+-- Changing the displayed outfit is protected (ChangeDisplayedOutfit / ChangeToOutfit cast the outfit
+-- spell), so each row is a SecureActionButton using Blizzard's own "outfit" action (the one /outfit
+-- uses). That action has no lock toggle, so locking stays in Blizzard's transmog window / spellbook.
+-- Secure buttons make the window protected in combat: it closes when combat starts (the last moment it
+-- still can) and reopens after. It is also disabled while an encounter restriction is active.
+-- It never opens Blizzard's transmog window (that is what caused v2's taint errors).
+-- Nothing is built until the window first opens; it only listens to events while shown (plus the
+-- combat start/end events, once built).
 
 local _, ns = ...
 local Compat = ns.Compat
@@ -22,31 +25,11 @@ local CLEAR_SPELL_ID = (Constants and Constants.TransmogOutfitDataConsts
 local frame
 local rows = {}
 local equippedRow
+local reopenAfterCombat = false
 
 ---------------------------------------------------------------------------
 -- Rows
 ---------------------------------------------------------------------------
-
-local function IsBlocked()
-    if Compat.IsRestricted() then
-        ns.Print("Outfits can't be changed in combat.")
-        return true
-    end
-    return false
-end
-
-local function Row_OnClick(row, button)
-    if IsBlocked() then return end
-    local toggleLock = button == "RightButton"
-    local OutfitInfo = C_TransmogOutfitInfo
-    if row.isEquipped then
-        -- Already showing your gear: a plain click would do nothing.
-        if not toggleLock and OutfitInfo.IsEquippedGearOutfitDisplayed() then return end
-        OutfitInfo.ClearDisplayedOutfit(Compat.MANUAL_TRIGGER, toggleLock)
-    elseif row.outfitID then
-        OutfitInfo.ChangeDisplayedOutfit(row.outfitID, Compat.MANUAL_TRIGGER, toggleLock, true)
-    end
-end
 
 local function Row_OnDragStart(row)
     if InCombatLockdown() then return end
@@ -68,15 +51,18 @@ local function Row_OnEnter(row)
     end
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine("|cffffd200Left-click|r  wear", 1, 1, 1)
-    GameTooltip:AddLine("|cffffd200Right-click|r  lock / unlock", 1, 1, 1)
     GameTooltip:AddLine("|cffffd200Drag|r  put on an action bar", 1, 1, 1)
     GameTooltip:Show()
 end
 
+-- Rows are secure action buttons: the click runs Blizzard's SECURE_ACTIONS.outfit, never our code.
+-- Never SetScript("OnClick") on them (that would replace the secure handler). Only touch their
+-- attributes, size, anchors and visibility out of combat.
 local function CreateRow(parent)
-    local row = CreateFrame("Button", nil, parent)
+    local row = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
     row:SetHeight(ROW_H)
-    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetAttribute("useOnKeyDown", false)
+    row:RegisterForClicks("LeftButtonUp")
     row:RegisterForDrag("LeftButton")
 
     local hover = row:CreateTexture(nil, "HIGHLIGHT")
@@ -138,7 +124,6 @@ local function CreateRow(parent)
     row.Info:SetJustifyH("LEFT")
     row.Info:SetWordWrap(false)
 
-    row:SetScript("OnClick", Row_OnClick)
     row:SetScript("OnDragStart", Row_OnDragStart)
     row:SetScript("OnEnter", Row_OnEnter)
     row:SetScript("OnLeave", GameTooltip_Hide)
@@ -189,12 +174,18 @@ end
 
 local function Refresh()
     if not (frame and frame:IsShown()) then return end
+    -- The rows are secure: their attributes, anchors and visibility are frozen in combat (the window is
+    -- closed by then anyway).
+    if InCombatLockdown() then return end
     local OutfitInfo = C_TransmogOutfitInfo
     local restricted = Compat.IsRestricted()
     local inEvent = OutfitInfo.InTransmogEvent and OutfitInfo.InTransmogEvent() or false
     local activeID = OutfitInfo.GetActiveOutfitID()
 
-    SetState(equippedRow, OutfitInfo.IsEquippedGearOutfitDisplayed(), OutfitInfo.IsEquippedGearOutfitLocked(),
+    local gearDisplayed = OutfitInfo.IsEquippedGearOutfitDisplayed()
+    -- Already showing your gear: clicking it again would do nothing.
+    equippedRow:SetAttribute("type1", not gearDisplayed and "outfit" or nil)
+    SetState(equippedRow, gearDisplayed, OutfitInfo.IsEquippedGearOutfitLocked(),
         not restricted and not inEvent)
 
     local outfits = OutfitInfo.GetOutfitsInfo() or {}
@@ -205,9 +196,12 @@ local function Refresh()
             row = CreateRow(content)
             row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
             row:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, -(i - 1) * ROW_H)
+            row:SetAttribute("type1", "outfit")
+            row:SetAttribute("action", "toggle") -- wearing it already: takes it off, like Blizzard's icons
             rows[i] = row
         end
         row.outfitID = info.outfitID
+        row:SetAttribute("outfit-index", info.playerFacingOutfitIndex)
         row.Icon:SetTexture(info.icon)
         row.Name:SetText(info.name)
         row.Info:SetText(SituationText(info.situationCategories))
@@ -218,14 +212,15 @@ local function Refresh()
     for i = #outfits + 1, #rows do
         rows[i]:Hide()
         rows[i].outfitID = nil
+        rows[i]:SetAttribute("outfit-index", nil)
     end
     content:SetHeight(math.max(1, #outfits * ROW_H))
     frame.Empty:SetShown(#outfits == 0)
 
     if restricted then
-        frame.Status:SetText("|cffff6060Not available in combat.|r")
+        frame.Status:SetText("|cffff6060Not available right now (encounter).|r")
     else
-        frame.Status:SetText("Left-click wear · Right-click lock · Drag to action bar")
+        frame.Status:SetText("Left-click wear · Drag to action bar")
     end
     UpdateCooldowns()
 end
@@ -265,8 +260,31 @@ end
 
 local EVENTS = {
     "TRANSMOG_OUTFITS_CHANGED", "TRANSMOG_DISPLAYED_OUTFIT_CHANGED", "SPELL_UPDATE_COOLDOWN",
-    "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
 }
+
+-- PLAYER_REGEN_DISABLED runs just before combat lockdown starts: the last moment the window (protected
+-- by its secure rows) can still be hidden. Escape could not close it in combat otherwise.
+local function OnCombatStart()
+    if frame and frame:IsShown() then
+        frame:Hide()
+        reopenAfterCombat = true
+    end
+end
+
+local function OnCombatEnd()
+    if reopenAfterCombat then
+        reopenAfterCombat = false
+        ns.ShowOutfits()
+    end
+end
+
+local combatHooked = false
+local function HookCombat()
+    if combatHooked then return end
+    combatHooked = true
+    ns.RegisterEvent("PLAYER_REGEN_DISABLED", OnCombatStart)
+    ns.RegisterEvent("PLAYER_REGEN_ENABLED", OnCombatEnd)
+end
 
 local function CreateWindow()
     frame = CreateFrame("Frame", "BetterTransmogOutfitsFrame", UIParent, "BasicFrameTemplateWithInset")
@@ -293,6 +311,7 @@ local function CreateWindow()
     -- "Show equipped gear" sits above the list, like in Blizzard's window.
     equippedRow = CreateRow(frame)
     equippedRow.isEquipped = true
+    equippedRow:SetAttribute("action", "clear")
     equippedRow:SetPoint("TOPLEFT", 12, -30)
     equippedRow:SetPoint("TOPRIGHT", -12, -30)
     equippedRow.Icon:SetTexture(C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(CLEAR_SPELL_ID) or 134400)
@@ -306,7 +325,9 @@ local function CreateWindow()
     divider:SetPoint("TOPRIGHT", equippedRow, "BOTTOMRIGHT", 0, -4)
 
     local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", divider, "BOTTOMLEFT", 0, -6)
+    -- Anchor to the row, not the divider: the secure rows inside can't depend on a texture's position
+    -- ("Cannot anchor protected frames to regions"). 4 gap + 1 divider + 6 gap.
+    scroll:SetPoint("TOPLEFT", equippedRow, "BOTTOMLEFT", 0, -11)
     scroll:SetPoint("BOTTOMRIGHT", -32, 34)
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(WIDTH - 56, 1)
@@ -357,11 +378,25 @@ function ns.ShowOutfits()
         ns.Print("Outfits are not available on this client.")
         return
     end
+    HookCombat()
+    if InCombatLockdown() then
+        -- Secure buttons can't be set up or shown now: open it once combat ends.
+        reopenAfterCombat = true
+        ns.Print("The Outfits window opens after combat.")
+        return
+    end
     if not frame then CreateWindow() end
     frame:Show()
     frame:Raise()
 end
 
 function ns.ToggleOutfits()
-    if frame and frame:IsShown() then frame:Hide() else ns.ShowOutfits() end
+    if InCombatLockdown() and reopenAfterCombat then
+        reopenAfterCombat = false -- toggled again in combat: don't reopen after all
+        ns.Print("The Outfits window stays closed.")
+    elseif frame and frame:IsShown() then
+        frame:Hide()
+    else
+        ns.ShowOutfits()
+    end
 end

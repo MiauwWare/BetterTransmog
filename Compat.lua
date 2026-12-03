@@ -43,15 +43,13 @@ Compat.IsSecret = issecretvalue or function() return false end
 ---------------------------------------------------------------------------
 
 local OutfitInfo = C_TransmogOutfitInfo
-local TRIGGER = Enum and Enum.TransmogSituationTrigger
 local outfitConsts = Constants and Constants.TransmogOutfitDataConsts
 
--- The Outfits window needs these; without them it stays off (and says so).
+-- The Outfits window needs these (its rows use the secure "outfit" action, which calls ChangeToOutfit
+-- and ClearOutfit); without them it stays off (and says so).
 Compat.hasOutfits = type(OutfitInfo) == "table" and OutfitInfo.GetOutfitsInfo ~= nil
-    and OutfitInfo.ChangeDisplayedOutfit ~= nil and OutfitInfo.ClearDisplayedOutfit ~= nil
-    and TRIGGER ~= nil and TRIGGER.Manual ~= nil
+    and OutfitInfo.ChangeToOutfit ~= nil and OutfitInfo.ClearOutfit ~= nil
 
-Compat.MANUAL_TRIGGER = TRIGGER and TRIGGER.Manual
 -- The "change outfit" spell: its cooldown is the outfit swap cooldown.
 Compat.OUTFIT_SPELL_ID = outfitConsts and outfitConsts.EQUIP_TRANSMOG_OUTFIT_MANUAL_SPELL_ID or 1247613
 Compat.hasOutfitTooltip = GameTooltip and GameTooltip.SetOutfit ~= nil

@@ -22,9 +22,9 @@ Author / credit: **Miauwware (pookie)** — "Made with love by Miauwware (pookie
    addons' tabs built on Blizzard's paged grid) get as many columns and rows as fit.
 3. **Character preview width** setting (450–900), applied live. **Outfit list collapse** arrow (remembered).
 4. **Extended zoom** on the character preview; **Link outfit** button (chat link of the previewed outfit).
-5. **Outfits window** usable anywhere: left-click wear, right-click lock/unlock, drag to action bars,
-   "show equipped gear" row, active/locked/cooldown shown. Disabled in combat and during combat/encounter
-   restrictions (by design: it calls the API directly, no secure buttons).
+5. **Outfits window** usable anywhere: left-click wear, drag to action bars, "show equipped gear" row,
+   active/locked/cooldown shown. No lock toggle: the secure "outfit" action has none and the lock API is
+   protected. Closes at combat start, reopens after; disabled during encounter restrictions.
 6. Minimap button (left: Outfits, right: settings, Shift: what's new, drag: move) + Addon Compartment entry.
 7. **All settings are findable via the Options search box.**
 8. Works **together with BetterWardrobe** (no overlapping buttons, its tabs reflow too), Plumber and BlizzMove.
@@ -45,8 +45,14 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
   `SetTexCoord`) on these non-protected frames are fine and are what v2 did too.
 - `UpdateLayouts()` on Blizzard's paged grids is the one Blizzard method we call; only when the
   column/row count or (after a resize ends) the view size changed.
-- The Outfits window is our own insecure frame calling `C_TransmogOutfitInfo` (not protected; its
-  `SecretArguments` only matter for secret values, which we never pass). It never opens TransmogFrame.
+- Changing the displayed outfit is **protected** (`ChangeDisplayedOutfit`, `ClearDisplayedOutfit`,
+  `ChangeToOutfit` → ADDON_ACTION_FORBIDDEN from addon code; the API docs don't say so). The Outfits
+  window's rows are `SecureActionButtonTemplate` buttons with `type1 = "outfit"`, `action` =
+  `toggle`/`clear`, `outfit-index` = `playerFacingOutfitIndex` (Blizzard's `SECURE_ACTIONS.outfit`).
+  Never `SetScript("OnClick")` on them; set attributes/anchors/visibility only out of combat. Their
+  whole anchor chain (scroll frame, content, …) must be frames only, never a texture/font string.
+  The window hides on `PLAYER_REGEN_DISABLED` (last moment it can) and reopens on
+  `PLAYER_REGEN_ENABLED`. It never opens TransmogFrame.
 - Secret values (12.0+): `C_Spell.GetSpellCooldown` can return secrets in combat. Check
   `Compat.IsSecret(v)` **before** testing, comparing or doing maths with such values.
 - Settings rows: custom row templates inherit no Blizzard row template/mixin and declare no XML scripts.
