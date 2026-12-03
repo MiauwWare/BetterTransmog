@@ -1,5 +1,12 @@
 # BetterTransmog
 
+## Unreleased
+
+### Improved
+
+- **The command is now `/btm`** instead of `/bt`, which Bartender also uses. `/bettertransmog` still works.
+- `/btm` on its own now opens the Outfits window. Use `/btm settings` for the settings.
+
 ## v3.0.0 (2026-12-03)
 
 Version 3 is a complete rebuild: same idea, cleaner and lighter, and now on WoW Forever too.
