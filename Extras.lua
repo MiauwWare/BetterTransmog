@@ -27,6 +27,8 @@ local function ApplyZoom(scene)
     if type(maxZoom) == "number" and maxZoom < ZOOM_MAX then camera:SetMaxZoomDistance(ZOOM_MAX) end
 end
 
+ns.ExtendZoom = ApplyZoom -- also used by the Outfits window's preview
+
 -- Setting turned on while the window is open. (Turning it off takes effect the next time the window
 -- opens: Blizzard then sets the camera up from scratch.)
 function ns.RefreshZoom()

@@ -8,19 +8,23 @@
 -- Secure buttons make the window protected in combat: it closes when combat starts (the last moment it
 -- still can) and reopens after. It is also disabled while an encounter restriction is active.
 -- It never opens Blizzard's transmog window (that is what caused v2's taint errors).
+-- The right side is a collapsible outfit preview (OutfitPreview.lua): the arrow in the title bar opens
+-- it, the window grows to the right; while open, pointing at a row shows that outfit.
 -- Nothing is built until the window first opens; it only listens to events while shown (plus the
 -- combat start/end events, once built).
 
 local _, ns = ...
 local Compat = ns.Compat
+local Preview = ns.OutfitPreview
 
-local WIDTH = 290
+local LIST_W = 290             -- the list column (= the whole window while the preview is closed)
 local MIN_H, MAX_H, DEFAULT_H = 240, 900, 460
 local ROW_H = 44
 local ICON = 32
+-- Inner margins of the window frame (DefaultPanelFlatTemplate: title bar 22 px, thin border).
+local CONTENT_TOP, CONTENT_INSET = 22, 3
 
-local CLEAR_SPELL_ID = (Constants and Constants.TransmogOutfitDataConsts
-    and Constants.TransmogOutfitDataConsts.CLEAR_TRANSMOG_OUTFIT_MANUAL_SPELL_ID) or 1247917
+local CLEAR_SPELL_ID = Compat.CLEAR_OUTFIT_SPELL_ID
 
 local frame
 local rows = {}
@@ -30,6 +34,11 @@ local reopenAfterCombat = false
 ---------------------------------------------------------------------------
 -- Rows
 ---------------------------------------------------------------------------
+
+local function RowPreviewID(row)
+    if row.isEquipped then return Preview.EQUIPPED end
+    return row.outfitID
+end
 
 local function Row_OnDragStart(row)
     if InCombatLockdown() then return end
@@ -41,7 +50,13 @@ local function Row_OnDragStart(row)
 end
 
 local function Row_OnEnter(row)
-    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    -- With the preview open the tooltip goes on the list's left, so it doesn't cover the preview.
+    if Preview.IsOpen() then
+        GameTooltip:SetOwner(row, "ANCHOR_NONE")
+        GameTooltip:SetPoint("RIGHT", row, "LEFT", -14, 0)
+    else
+        GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    end
     if row.isEquipped then
         GameTooltip:SetSpellByID(CLEAR_SPELL_ID)
     elseif row.outfitID and Compat.hasOutfitTooltip then
@@ -53,6 +68,12 @@ local function Row_OnEnter(row)
     GameTooltip:AddLine("|cffffd200Left-click|r  wear", 1, 1, 1)
     GameTooltip:AddLine("|cffffd200Drag|r  put on an action bar", 1, 1, 1)
     GameTooltip:Show()
+    Preview.Hover(RowPreviewID(row))
+end
+
+local function Row_OnLeave()
+    GameTooltip_Hide()
+    Preview.CancelHover()
 end
 
 -- Rows are secure action buttons: the click runs Blizzard's SECURE_ACTIONS.outfit, never our code.
@@ -73,6 +94,18 @@ local function CreateRow(parent)
     row.Selected:SetAllPoints()
     row.Selected:SetColorTexture(1, 0.82, 0, 0.10)
     row.Selected:Hide()
+
+    -- The outfit shown in the preview: soft blue wash with an accent bar on the left.
+    row.Previewed = row:CreateTexture(nil, "BACKGROUND", nil, 1)
+    row.Previewed:SetAllPoints()
+    row.Previewed:SetColorTexture(0.35, 0.7, 1, 0.08)
+    row.Previewed:Hide()
+    row.PreviewedBar = row:CreateTexture(nil, "ARTWORK")
+    row.PreviewedBar:SetColorTexture(0.45, 0.75, 1, 0.95)
+    row.PreviewedBar:SetWidth(2)
+    row.PreviewedBar:SetPoint("TOPLEFT", 0, -3)
+    row.PreviewedBar:SetPoint("BOTTOMLEFT", 0, 3)
+    row.PreviewedBar:Hide()
 
     row.Icon = row:CreateTexture(nil, "ARTWORK")
     row.Icon:SetSize(ICON, ICON)
@@ -126,7 +159,7 @@ local function CreateRow(parent)
 
     row:SetScript("OnDragStart", Row_OnDragStart)
     row:SetScript("OnEnter", Row_OnEnter)
-    row:SetScript("OnLeave", GameTooltip_Hide)
+    row:SetScript("OnLeave", Row_OnLeave)
     return row
 end
 
@@ -149,6 +182,11 @@ local function SetState(row, active, locked, enabled)
     row:SetAlpha(enabled and 1 or 0.55)
 end
 
+local function SetPreviewed(row, previewed)
+    row.Previewed:SetShown(previewed)
+    row.PreviewedBar:SetShown(previewed)
+end
+
 ---------------------------------------------------------------------------
 -- Refresh
 ---------------------------------------------------------------------------
@@ -156,6 +194,16 @@ end
 local function SituationText(categories)
     if type(categories) ~= "table" or #categories == 0 then return "" end
     return table.concat(categories, TRANSMOG_SITUATION_CATEGORY_LIST_SEPARATOR or ", ")
+end
+
+-- Textures only: safe in combat too.
+local function UpdatePreviewMarks()
+    if not equippedRow then return end
+    local id = Preview.GetPreviewedID()
+    SetPreviewed(equippedRow, id ~= nil and id == Preview.EQUIPPED)
+    for _, row in ipairs(rows) do
+        SetPreviewed(row, id ~= nil and id ~= Preview.EQUIPPED and row:IsShown() and row.outfitID == id)
+    end
 end
 
 local function UpdateCooldowns()
@@ -223,6 +271,7 @@ local function Refresh()
         frame.Status:SetText("Left-click wear · Drag to action bar")
     end
     UpdateCooldowns()
+    UpdatePreviewMarks()
 end
 
 ---------------------------------------------------------------------------
@@ -244,7 +293,79 @@ local function RestorePosition()
     else
         frame:SetPoint("RIGHT", UIParent, "RIGHT", -220, 0)
     end
-    frame:SetSize(WIDTH, ns.Clamp(saved.height or DEFAULT_H, MIN_H, MAX_H))
+    frame:SetSize(LIST_W, ns.Clamp(saved.height or DEFAULT_H, MIN_H, MAX_H))
+end
+
+-- Width (and minimum height) for the preview's state. The window keeps its left edge, so the list
+-- stays put and the preview opens to the right (or the window shifts left if the screen ends there).
+local function ApplyPreviewSize()
+    local open = Preview.IsOpen()
+    local width = LIST_W + (open and Preview.WIDTH or 0)
+    local minH = open and Preview.MIN_HEIGHT or MIN_H
+    local left, top = frame:GetLeft(), frame:GetTop()
+    local screenW = UIParent:GetWidth() * UIParent:GetEffectiveScale() / frame:GetEffectiveScale()
+    if left and top then
+        left = math.max(0, math.min(left, screenW - width))
+        frame:ClearAllPoints()
+        frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+    end
+    Compat.SetResizeBounds(frame, width, minH, width, MAX_H)
+    frame:SetSize(width, ns.Clamp(frame:GetHeight(), minH, MAX_H))
+    SavePosition()
+end
+
+local ARROW_ATLAS = { [true] = "common-icon-backarrow", [false] = "common-icon-forwardarrow" }
+local ARROW_FILE = {
+    [true] = "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-",
+    [false] = "Interface\\Buttons\\UI-SpellbookIcon-NextPage-",
+}
+
+local function HasAtlas(atlas)
+    return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) ~= nil
+end
+
+local function UpdatePreviewToggle()
+    local toggle = frame.PreviewToggle
+    if not toggle then return end
+    local open = Preview.IsOpen()
+    if HasAtlas(ARROW_ATLAS[open]) then
+        toggle.Icon:SetAtlas(ARROW_ATLAS[open], false)
+    else
+        toggle.Icon:SetTexture(ARROW_FILE[open] .. "Up")
+    end
+end
+
+local function SetPreviewOpen(open)
+    if InCombatLockdown() then return end -- resizing moves the secure rows
+    ns.db.outfitsWindow.preview = open and true or false
+    Preview.SetShown(open)
+    ApplyPreviewSize()
+    UpdatePreviewToggle()
+end
+
+local function CreatePreviewToggle()
+    local toggle = CreateFrame("Button", nil, frame)
+    toggle:SetSize(22, 22)
+    toggle:SetPoint("TOPRIGHT", -26, -1)
+    toggle:SetFrameLevel(frame:GetFrameLevel() + 520) -- above the panel's title container
+    toggle.Icon = toggle:CreateTexture(nil, "ARTWORK")
+    toggle.Icon:SetSize(14, 14)
+    toggle.Icon:SetPoint("CENTER")
+    toggle.Icon:SetVertexColor(0.9, 0.9, 0.9)
+    toggle:SetScript("OnClick", function() SetPreviewOpen(not Preview.IsOpen()) end)
+    toggle:SetScript("OnEnter", function(self)
+        self.Icon:SetVertexColor(1, 1, 1)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(Preview.IsOpen() and "Hide preview" or "Show preview")
+        GameTooltip:AddLine("See your outfits on your character without wearing them: point at an outfit in the list.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    toggle:SetScript("OnLeave", function(self)
+        self.Icon:SetVertexColor(0.9, 0.9, 0.9)
+        GameTooltip_Hide()
+    end)
+    frame.PreviewToggle = toggle
+    UpdatePreviewToggle()
 end
 
 local function OnEvent(_, event)
@@ -286,8 +407,26 @@ local function HookCombat()
     ns.RegisterEvent("PLAYER_REGEN_ENABLED", OnCombatEnd)
 end
 
+-- Blizzard's modern flat panel where it exists, else the classic one.
+local function CreateWindowFrame()
+    local modern = not (C_XMLUtil and C_XMLUtil.GetTemplateInfo) or C_XMLUtil.GetTemplateInfo("DefaultPanelFlatTemplate")
+    local f = CreateFrame("Frame", "BetterTransmogOutfitsFrame", UIParent,
+        modern and "DefaultPanelFlatTemplate" or "BasicFrameTemplateWithInset")
+    local title = (f.TitleContainer and f.TitleContainer.TitleText) or f.TitleText
+    if not title then
+        title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        title:SetPoint("TOP", 0, -5)
+    end
+    title:SetText("Outfits")
+    if modern then
+        local close = CreateFrame("Button", nil, f, "UIPanelCloseButtonDefaultAnchors")
+        close:SetScript("OnClick", function() f:Hide() end)
+    end
+    return f
+end
+
 local function CreateWindow()
-    frame = CreateFrame("Frame", "BetterTransmogOutfitsFrame", UIParent, "BasicFrameTemplateWithInset")
+    frame = CreateWindowFrame()
     frame:Hide()
     frame:SetFrameStrata("MEDIUM")
     frame:SetToplevel(true)
@@ -295,32 +434,46 @@ local function CreateWindow()
     frame:EnableMouse(true)
     frame:SetMovable(true)
     frame:SetResizable(true)
-    Compat.SetResizeBounds(frame, WIDTH, MIN_H, WIDTH, MAX_H)
+    Compat.SetResizeBounds(frame, LIST_W, MIN_H, LIST_W, MAX_H)
     frame:RegisterForDrag("LeftButton")
     frame:SetScript("OnDragStart", frame.StartMoving)
     frame:SetScript("OnDragStop", function(f)
         f:StopMovingOrSizing()
         SavePosition()
     end)
-    if not frame.TitleText then
-        frame.TitleText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        frame.TitleText:SetPoint("TOP", 0, -5)
+
+    -- For OutfitPreview: where its area starts and the frame's inner margins.
+    frame.listWidth, frame.contentTop, frame.contentInset = LIST_W, CONTENT_TOP, CONTENT_INSET
+
+    -- Darker list column, like the outfit list in Blizzard's transmog window.
+    local listBg = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
+    listBg:SetPoint("TOPLEFT", CONTENT_INSET + 3, -CONTENT_TOP)
+    listBg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", LIST_W, CONTENT_INSET)
+    if HasAtlas("transmog-outfit-darkbg") then
+        listBg:SetAtlas("transmog-outfit-darkbg", false)
+        listBg:SetAlpha(0.6)
+    else
+        listBg:SetColorTexture(0, 0, 0, 0.25)
     end
-    frame.TitleText:SetText("Outfits")
 
     -- "Show equipped gear" sits above the list, like in Blizzard's window.
     equippedRow = CreateRow(frame)
     equippedRow.isEquipped = true
     equippedRow:SetAttribute("action", "clear")
-    equippedRow:SetPoint("TOPLEFT", 12, -30)
-    equippedRow:SetPoint("TOPRIGHT", -12, -30)
+    equippedRow:SetPoint("TOPLEFT", 12, -(CONTENT_TOP + 8))
+    equippedRow:SetPoint("TOPRIGHT", frame, "TOPLEFT", LIST_W - 12, -(CONTENT_TOP + 8))
     equippedRow.Icon:SetTexture(C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(CLEAR_SPELL_ID) or 134400)
     equippedRow.Name:SetText(C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(CLEAR_SPELL_ID) or "Show equipped gear")
     equippedRow.Info:SetText("Your gear without an outfit")
 
     local divider = frame:CreateTexture(nil, "ARTWORK")
-    divider:SetColorTexture(1, 0.82, 0, 0.25)
-    divider:SetHeight(1)
+    if HasAtlas("transmog-outfit-dividerline") then
+        divider:SetAtlas("transmog-outfit-dividerline", false)
+        divider:SetHeight(2)
+    else
+        divider:SetColorTexture(1, 0.82, 0, 0.25)
+        divider:SetHeight(1)
+    end
     divider:SetPoint("TOPLEFT", equippedRow, "BOTTOMLEFT", 0, -4)
     divider:SetPoint("TOPRIGHT", equippedRow, "BOTTOMRIGHT", 0, -4)
 
@@ -328,9 +481,9 @@ local function CreateWindow()
     -- Anchor to the row, not the divider: the secure rows inside can't depend on a texture's position
     -- ("Cannot anchor protected frames to regions"). 4 gap + 1 divider + 6 gap.
     scroll:SetPoint("TOPLEFT", equippedRow, "BOTTOMLEFT", 0, -11)
-    scroll:SetPoint("BOTTOMRIGHT", -32, 34)
+    scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", LIST_W - 32, 34)
     local content = CreateFrame("Frame", nil, scroll)
-    content:SetSize(WIDTH - 56, 1)
+    content:SetSize(LIST_W - 56, 1)
     scroll:SetScrollChild(content)
     frame.Content = content
 
@@ -343,7 +496,7 @@ local function CreateWindow()
 
     frame.Status = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     frame.Status:SetPoint("BOTTOMLEFT", 14, 14)
-    frame.Status:SetPoint("BOTTOMRIGHT", -26, 14)
+    frame.Status:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", LIST_W - 26, 14)
     frame.Status:SetJustifyH("LEFT")
     frame.Status:SetWordWrap(false)
 
@@ -351,6 +504,7 @@ local function CreateWindow()
     local grip = CreateFrame("Button", nil, frame)
     grip:SetSize(16, 16)
     grip:SetPoint("BOTTOMRIGHT", -5, 5)
+    grip:SetFrameLevel(frame:GetFrameLevel() + 20) -- above the preview's model
     grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
     grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
     grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
@@ -359,6 +513,9 @@ local function CreateWindow()
         frame:StopMovingOrSizing()
         SavePosition()
     end)
+
+    Preview.Attach(frame, UpdatePreviewMarks)
+    if Preview.IsSupported() then CreatePreviewToggle() end
 
     frame:SetScript("OnEvent", OnEvent)
     frame:SetScript("OnShow", function(f)
@@ -385,9 +542,11 @@ function ns.ShowOutfits()
         ns.Print("The Outfits window opens after combat.")
         return
     end
-    if not frame then CreateWindow() end
+    local created = not frame
+    if created then CreateWindow() end
     frame:Show()
     frame:Raise()
+    if created and ns.db.outfitsWindow.preview and Preview.IsSupported() then SetPreviewOpen(true) end
 end
 
 function ns.ToggleOutfits()
