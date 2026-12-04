@@ -94,6 +94,8 @@ local function FitBackground(texture, atlas, width, height)
     texture:SetTexCoord(L + (R - L) * u0, L + (R - L) * (u0 + visibleU), T + (B - T) * v0, B)
 end
 
+Layout.FitBackground = FitBackground -- also used by the Outfits window's preview
+
 local function OnPreviewSizeChanged(preview, width, height)
     if not applied then return end
     FitBackground(preview.Background, backgroundAtlas, width, height)

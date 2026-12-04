@@ -1,5 +1,15 @@
 # BetterTransmog
 
+## Unreleased
+
+### New
+
+- **Preview outfits on your character** in the Outfits window, without wearing them. Open the preview with the arrow in the title bar, then point at an outfit to see it, with the same view as the transmog window: drag to turn, scroll to zoom. The window remembers whether the preview is open.
+
+### Improved
+
+- The Outfits window has a fresh, modern look.
+
 ## v3.0.1 (2026-12-03)
 
 ### Improved
