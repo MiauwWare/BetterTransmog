@@ -6,7 +6,7 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
-		{ version = "Unreleased", date = nil, blocks = {
+		{ version = "v3.1.0", date = "2026-12-04", blocks = {
 			{ "h", "New" },
 			{ "li", 1, "|cffffd100Preview outfits on your character|r in the Outfits window, without wearing them. Open the preview with the arrow in the title bar, then point at an outfit to see it, with the same view as the transmog window: drag to turn, scroll to zoom. The window remembers whether the preview is open." },
 			{ "h", "Improved" },
