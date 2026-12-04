@@ -19,6 +19,7 @@ Window.lua
 Layout.lua
 Extras.lua
 Integrations.lua
+OutfitPreview.lua
 Outfits.lua
 Minimap.lua
 ChangelogData.lua

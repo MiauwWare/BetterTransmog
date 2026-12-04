@@ -52,7 +52,17 @@ Compat.hasOutfits = type(OutfitInfo) == "table" and OutfitInfo.GetOutfitsInfo ~=
 
 -- The "change outfit" spell: its cooldown is the outfit swap cooldown.
 Compat.OUTFIT_SPELL_ID = outfitConsts and outfitConsts.EQUIP_TRANSMOG_OUTFIT_MANUAL_SPELL_ID or 1247613
+-- The "show equipped gear" spell (the Outfits window's top row).
+Compat.CLEAR_OUTFIT_SPELL_ID = outfitConsts and outfitConsts.CLEAR_TRANSMOG_OUTFIT_MANUAL_SPELL_ID or 1247917
 Compat.hasOutfitTooltip = GameTooltip and GameTooltip.SetOutfit ~= nil
+
+-- Outfit preview (OutfitPreview.lua): reads a saved outfit through the "viewed" outfit and dresses a
+-- model with it.
+Compat.hasOutfitPreview = Compat.hasOutfits and OutfitInfo.ChangeViewedOutfit ~= nil
+    and OutfitInfo.GetViewedOutfitSlotInfo ~= nil and OutfitInfo.GetCurrentlyViewedOutfitID ~= nil
+    and OutfitInfo.GetTransmogOutfitSlotFromInventorySlot ~= nil
+    and type(ItemUtil) == "table" and ItemUtil.CreateItemTransmogInfo ~= nil
+    and Enum ~= nil and Enum.TransmogType ~= nil
 
 function Compat.IsAtTransmogNPC()
     return C_Transmog ~= nil and C_Transmog.IsAtTransmogNPC ~= nil and C_Transmog.IsAtTransmogNPC() or false
