@@ -1,0 +1,380 @@
+-- BetterTransmog: outfit preview (the collapsible right side of the Outfits window)
+-- Shows a saved outfit on your character without wearing it: while the preview is open, pointing at an
+-- outfit in the list shows it here (it stays on the last one you pointed at). The arrow in the window's
+-- title bar opens and closes the preview (remembered).
+--
+-- How: an outfit's appearances can only be read for the "viewed" outfit (the one Blizzard's transmog
+-- window is editing), so a preview calls C_TransmogOutfitInfo.ChangeViewedOutfit (not protected) and
+-- reads each slot with GetViewedOutfitSlotInfo, then dresses the player actor of our own model scene
+-- (Blizzard's transmog scene 290: same camera, drag to turn, scroll to zoom, hover buttons).
+-- Taint: Blizzard's transmog window only listens to the VIEWED_TRANSMOG_OUTFIT_* events while it is
+-- shown, so we never preview while it is shown (it owns the viewed outfit then, with pending changes).
+-- When it opens, it views the active outfit again by itself, so we don't restore anything.
+-- Nothing is built until the preview first opens. No OnUpdate; a hover waits one short timer so
+-- sweeping the mouse over the list only loads the outfit it stops on.
+
+local _, ns = ...
+local Compat = ns.Compat
+
+local Preview = {}
+ns.OutfitPreview = Preview
+
+Preview.WIDTH = 330           -- added to the Outfits window while open
+Preview.MIN_HEIGHT = 440      -- the window's minimum height while open
+local EQUIPPED = 0            -- "show equipped gear" (same id PickupOutfit uses for it)
+Preview.EQUIPPED = EQUIPPED
+
+local MODEL_SCENE_ID = 290    -- Blizzard's transmog character preview scene
+local BACKGROUND = "transmog-locationbg"
+local HOVER_DELAY = 0.06
+
+-- Inventory slots an outfit covers. Ranged (18) is left out: the model shows main/off hand.
+local SLOTS = { 1, 3, 15, 5, 4, 19, 9, 10, 6, 7, 8, 16, 17 }
+local MAIN_HAND, OFF_HAND = 16, 17
+
+local area, scene, owner
+local previewID   -- outfit shown (EQUIPPED for your gear), nil = nothing yet
+local onChanged   -- called when previewID changes or the preview opens/closes
+local hoverToken = 0
+
+function Preview.IsSupported()
+    return Compat.hasOutfitPreview
+end
+
+---------------------------------------------------------------------------
+-- Reading an outfit
+---------------------------------------------------------------------------
+
+local function NoTransmogID()
+    return Constants and Constants.Transmog and Constants.Transmog.NoTransmogID or 0
+end
+
+-- The appearance (item modified appearance id) of what is equipped in a slot, ignoring transmog.
+local function BaseSourceID(invSlot)
+    local link = GetInventoryItemLink("player", invSlot)
+    if not (link and C_TransmogCollection and C_TransmogCollection.GetItemInfo) then return nil end
+    local _, sourceID = C_TransmogCollection.GetItemInfo(link)
+    return sourceID
+end
+
+local function SlotInfo(slot, transmogType, option)
+    local ok, info = pcall(C_TransmogOutfitInfo.GetViewedOutfitSlotInfo, slot, transmogType, option)
+    if ok and type(info) == "table" then return info end
+    return nil
+end
+
+local function IsRangedCategory(categoryID)
+    local T = Enum.TransmogCollectionType
+    return T ~= nil and (categoryID == T.Bow or categoryID == T.Gun or categoryID == T.Crossbow)
+end
+
+-- What to put in each inventory slot for the viewed outfit: { [invSlot] = { info = ItemTransmogInfo,
+-- noSlot = true for ranged main hands } }, missing = undress. outfitID EQUIPPED = plain gear.
+local function BuildLook(outfitID)
+    local O = C_TransmogOutfitInfo
+    local NONE = NoTransmogID()
+    local DisplayType = Enum.TransmogOutfitDisplayType
+    local OptionNone = Enum.TransmogOutfitSlotOption and Enum.TransmogOutfitSlotOption.None or 0
+    local look = {}
+    for _, invSlot in ipairs(SLOTS) do
+        local appearanceID, secondaryID, illusionID = NONE, NONE, NONE
+        local hidden = false
+        local slot = outfitID ~= EQUIPPED and O.GetTransmogOutfitSlotFromInventorySlot(invSlot - 1) or nil
+        if slot then
+            local option = O.GetEquippedSlotOptionFromTransmogSlot and O.GetEquippedSlotOptionFromTransmogSlot(slot)
+                or OptionNone
+            local info = SlotInfo(slot, Enum.TransmogType.Appearance, option)
+            local shown = info and info.displayType ~= (DisplayType and DisplayType.Unassigned)
+                and info.displayType ~= (DisplayType and DisplayType.Equipped)
+            if shown and info.transmogID and info.transmogID ~= NONE then
+                appearanceID = info.transmogID
+            end
+            hidden = info ~= nil and DisplayType ~= nil and info.displayType == DisplayType.Hidden
+            local linked = O.GetLinkedSlotInfo and O.GetLinkedSlotInfo(slot)
+            if linked and linked.primarySlotInfo and linked.primarySlotInfo.slot == slot and linked.secondarySlotInfo then
+                local second = SlotInfo(linked.secondarySlotInfo.slot, linked.secondarySlotInfo.type, option)
+                if second and second.transmogID then secondaryID = second.transmogID end
+            end
+            if invSlot == MAIN_HAND or invSlot == OFF_HAND then
+                local illusion = SlotInfo(slot, Enum.TransmogType.Illusion, option)
+                if illusion and illusion.transmogID then illusionID = illusion.transmogID end
+            end
+        end
+        -- Unassigned / "equipped" slots show the item you wear there.
+        if appearanceID == NONE and not hidden then appearanceID = BaseSourceID(invSlot) or NONE end
+        if appearanceID ~= NONE then
+            local entry = { info = ItemUtil.CreateItemTransmogInfo(appearanceID, secondaryID, illusionID) }
+            if invSlot == MAIN_HAND and O.GetItemModifiedAppearanceEffectiveCategory then
+                local category = O.GetItemModifiedAppearanceEffectiveCategory(appearanceID)
+                local T = Enum.TransmogCollectionType
+                if entry.info.ConfigureSecondaryForMainHand then
+                    entry.info:ConfigureSecondaryForMainHand(T ~= nil and category == T.Paired)
+                end
+                entry.noSlot = IsRangedCategory(category)
+            end
+            look[invSlot] = entry
+        end
+    end
+    return look
+end
+
+---------------------------------------------------------------------------
+-- Model
+---------------------------------------------------------------------------
+
+local function GetActor()
+    return scene and scene.GetPlayerActor and scene:GetPlayerActor() or nil
+end
+
+-- (Re)build the character: on open, and when your gear or form changes.
+local function LoadCharacter()
+    local actor = GetActor()
+    if not actor then return end
+    local nativeForm = PlayerUtil and PlayerUtil.ShouldUseNativeFormInModelScene
+        and PlayerUtil.ShouldUseNativeFormInModelScene() or nil
+    actor:SetModelByUnit("player", false, true, false, nativeForm)
+end
+
+local function Dress(look)
+    local actor = GetActor()
+    if not actor then return end
+    for _, invSlot in ipairs(SLOTS) do
+        local entry = look[invSlot]
+        if entry then
+            pcall(actor.SetItemTransmogInfo, actor, entry.info, not entry.noSlot and invSlot or nil)
+        else
+            actor:UndressSlot(invSlot)
+        end
+    end
+end
+
+local function SetMessage(text)
+    area.Message:SetText(text or "")
+    area.Message:SetShown(text ~= nil)
+    scene:SetShown(text == nil)
+end
+
+local function SetHeader(title, subtitle)
+    area.Title:SetText(title or "")
+    area.Subtitle:SetText(subtitle or "")
+end
+
+local function SituationText(categories)
+    if type(categories) ~= "table" or #categories == 0 then return nil end
+    return table.concat(categories, TRANSMOG_SITUATION_CATEGORY_LIST_SEPARATOR or ", ")
+end
+
+local function TransmogWindowShown()
+    return TransmogFrame ~= nil and TransmogFrame:IsShown()
+end
+
+local WEARING = "|cff7fd17fWearing now|r"
+
+local function Show(outfitID)
+    if not (area and scene) then return end
+    previewID = outfitID
+    if onChanged then onChanged() end
+    local O = C_TransmogOutfitInfo
+    if outfitID == nil then
+        SetHeader("Preview", nil)
+        SetMessage("Point at an outfit to see it here.")
+        return
+    end
+    if outfitID == EQUIPPED then
+        local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(Compat.CLEAR_OUTFIT_SPELL_ID)
+        SetHeader(name or "Show equipped gear",
+            O.IsEquippedGearOutfitDisplayed() and WEARING or "Your gear without an outfit")
+    else
+        local info = O.GetOutfitInfo and O.GetOutfitInfo(outfitID)
+        local wearing = O.GetActiveOutfitID() == outfitID and not O.IsEquippedGearOutfitDisplayed()
+        local sub = SituationText(info and info.situationCategories)
+        if wearing then sub = sub and (WEARING .. "  ·  " .. sub) or WEARING end
+        SetHeader(info and info.name or "", sub)
+        if TransmogWindowShown() then
+            SetMessage("Close the transmog window to preview outfits here.")
+            return
+        end
+        pcall(O.ChangeViewedOutfit, outfitID)
+        if O.GetCurrentlyViewedOutfitID() ~= outfitID then
+            SetMessage("This outfit can't be previewed right now.")
+            return
+        end
+    end
+    SetMessage(nil)
+    Dress(BuildLook(outfitID))
+end
+
+---------------------------------------------------------------------------
+-- Area (built on first open)
+---------------------------------------------------------------------------
+
+local function Reread()
+    if Preview.IsOpen() then Show(previewID) end
+end
+
+local function OnEvent(_, event, arg)
+    if event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
+        -- The transmog window closed: it no longer owns the viewed outfit. Look once it is hidden.
+        local types = Enum.PlayerInteractionType
+        if types and arg == types.Transmogrifier then C_Timer.After(0, Reread) end
+        return
+    end
+    if event == "PLAYER_EQUIPMENT_CHANGED" or event == "UNIT_MODEL_CHANGED" then LoadCharacter() end
+    Reread() -- saved outfits, the worn outfit or your gear changed
+end
+
+local function OnSizeChanged(self, width, height)
+    if ns.Layout and ns.Layout.FitBackground then
+        ns.Layout.FitBackground(self.Background, BACKGROUND, width, height)
+    end
+end
+
+local function CreateArea()
+    area = CreateFrame("Frame", nil, owner)
+    area:Hide()
+    area:SetPoint("TOPLEFT", owner, "TOPLEFT", owner.listWidth, -owner.contentTop)
+    area:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", -owner.contentInset, owner.contentInset)
+    area:SetClipsChildren(true)
+
+    -- Same backdrop as the character preview in Blizzard's transmog window.
+    area.Background = area:CreateTexture(nil, "BACKGROUND")
+    area.Background:SetAllPoints()
+    if not (C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(BACKGROUND)) then
+        area.Background:SetColorTexture(0.05, 0.05, 0.07, 1)
+    else
+        area.Background:SetAtlas(BACKGROUND, false)
+    end
+    area:SetScript("OnSizeChanged", OnSizeChanged)
+
+    -- Shade under the header so the name reads on any background.
+    local shade = area:CreateTexture(nil, "BORDER")
+    shade:SetPoint("TOPLEFT")
+    shade:SetPoint("TOPRIGHT")
+    shade:SetHeight(70)
+    shade:SetColorTexture(1, 1, 1, 1)
+    if shade.SetGradient and CreateColor then
+        shade:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 0.75))
+    else
+        shade:SetColorTexture(0, 0, 0, 0.35)
+    end
+
+    -- Hairline between the list and the preview.
+    local edge = area:CreateTexture(nil, "BORDER")
+    edge:SetPoint("TOPLEFT")
+    edge:SetPoint("BOTTOMLEFT")
+    edge:SetWidth(1)
+    edge:SetColorTexture(1, 1, 1, 0.08)
+
+    local ok, s = pcall(CreateFrame, "ModelScene", nil, area, "PanningModelSceneMixinTemplate")
+    scene = ok and s or nil
+    if scene then
+        scene:SetAllPoints()
+        local okControls, controls = pcall(CreateFrame, "Frame", nil, scene, "ModelSceneControlFrameTemplate")
+        if okControls and controls and controls.SetModelScene then
+            controls:SetPoint("BOTTOM", 0, 14)
+            controls:SetModelScene(scene)
+            scene.ControlFrame = controls -- our own frame: the mixin shows it while the mouse is over the scene
+        end
+    end
+
+    -- Header above the scene (the scene eats the mouse, the text doesn't need it).
+    local header = CreateFrame("Frame", nil, area)
+    header:SetAllPoints()
+    header:SetFrameLevel((scene or area):GetFrameLevel() + 5)
+
+    area.Title = header:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+    area.Title:SetPoint("TOPLEFT", 14, -12)
+    area.Title:SetPoint("TOPRIGHT", -14, -12)
+    area.Title:SetJustifyH("LEFT")
+    area.Title:SetWordWrap(false)
+
+    area.Subtitle = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    area.Subtitle:SetPoint("TOPLEFT", area.Title, "BOTTOMLEFT", 0, -4)
+    area.Subtitle:SetPoint("TOPRIGHT", area.Title, "BOTTOMRIGHT", 0, -4)
+    area.Subtitle:SetJustifyH("LEFT")
+    area.Subtitle:SetWordWrap(false)
+    area.Subtitle:SetTextColor(0.82, 0.82, 0.82)
+
+    area.Message = header:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+    area.Message:SetPoint("LEFT", 24, 0)
+    area.Message:SetPoint("RIGHT", -24, 0)
+    area.Message:Hide()
+
+    if not scene then
+        area.Message:SetText("The preview is not available on this client.")
+        area.Message:Show()
+        return
+    end
+
+    area:SetScript("OnEvent", OnEvent)
+    area:SetScript("OnShow", function(a)
+        a:RegisterEvent("TRANSMOG_OUTFITS_CHANGED")
+        a:RegisterEvent("TRANSMOG_DISPLAYED_OUTFIT_CHANGED")
+        a:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+        a:RegisterUnitEvent("UNIT_MODEL_CHANGED", "player")
+        a:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
+        scene:TransitionToModelSceneID(MODEL_SCENE_ID, CAMERA_TRANSITION_TYPE_IMMEDIATE,
+            CAMERA_MODIFICATION_TYPE_DISCARD, true)
+        if ns.ExtendZoom then ns.ExtendZoom(scene) end
+        LoadCharacter()
+        Reread() -- the outfit may have changed while the window was closed
+    end)
+    area:SetScript("OnHide", function(a)
+        a:UnregisterAllEvents()
+        hoverToken = hoverToken + 1 -- drop a pending hover
+    end)
+end
+
+---------------------------------------------------------------------------
+-- API for the Outfits window
+---------------------------------------------------------------------------
+
+-- window: the Outfits window. It sets window.listWidth (where the preview starts), contentTop and
+-- contentInset (its inner margins). changed: called when the previewed outfit changes or the
+-- preview opens/closes.
+function Preview.Attach(window, changed)
+    owner, onChanged = window, changed
+end
+
+function Preview.IsOpen()
+    return area ~= nil and area:IsShown()
+end
+
+function Preview.GetPreviewedID()
+    return Preview.IsOpen() and previewID or nil
+end
+
+-- Shows or hides the preview area. The Outfits window sizes itself around it and saves the state.
+-- Opening with nothing chosen yet shows what you wear now.
+function Preview.SetShown(shown)
+    if not (owner and Preview.IsSupported()) then return end
+    if shown then
+        if not area then CreateArea() end
+        if previewID == nil then
+            local O = C_TransmogOutfitInfo
+            local id = O.IsEquippedGearOutfitDisplayed() and EQUIPPED or O.GetActiveOutfitID()
+            if id ~= EQUIPPED and (not id or id == 0) then id = nil end
+            previewID = id
+        end
+        area:Show() -- OnShow reads the outfit
+    elseif area then
+        area:Hide()
+    end
+    if onChanged then onChanged() end
+end
+
+-- The mouse is on a row. Waits a moment so a sweep over the list loads only where it stops.
+function Preview.Hover(outfitID)
+    if not Preview.IsOpen() or outfitID == nil then return end
+    hoverToken = hoverToken + 1
+    if outfitID == previewID then return end
+    local token = hoverToken
+    C_Timer.After(HOVER_DELAY, function()
+        if token == hoverToken and Preview.IsOpen() then Show(outfitID) end
+    end)
+end
+
+-- The mouse left a row before its hover fired.
+function Preview.CancelHover()
+    hoverToken = hoverToken + 1
+end

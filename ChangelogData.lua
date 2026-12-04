@@ -6,6 +6,12 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
+		{ version = "Unreleased", date = nil, blocks = {
+			{ "h", "New" },
+			{ "li", 1, "|cffffd100Preview outfits on your character|r in the Outfits window, without wearing them. Open the preview with the arrow in the title bar, then point at an outfit to see it, with the same view as the transmog window: drag to turn, scroll to zoom. The window remembers whether the preview is open." },
+			{ "h", "Improved" },
+			{ "li", 1, "The Outfits window has a fresh, modern look." },
+		} },
 		{ version = "v3.0.1", date = "2026-12-03", blocks = {
 			{ "h", "Improved" },
 			{ "li", 1, "|cffffd100The command is now |cff8fd3ff/btm|r|r instead of |cff8fd3ff/bt|r, which Bartender also uses. |cff8fd3ff/bettertransmog|r still works." },
