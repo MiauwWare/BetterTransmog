@@ -168,6 +168,17 @@ local function TransmogWindowShown()
     return TransmogFrame ~= nil and TransmogFrame:IsShown()
 end
 
+-- An outfit's look (see BuildLook), or nil and a reason: "transmog" (Blizzard's transmog window is
+-- open and owns the viewed outfit) or "unavailable" (the client wouldn't switch to it).
+local function ReadLook(outfitID)
+    if outfitID ~= EQUIPPED then
+        if TransmogWindowShown() then return nil, "transmog" end
+        pcall(C_TransmogOutfitInfo.ChangeViewedOutfit, outfitID)
+        if C_TransmogOutfitInfo.GetCurrentlyViewedOutfitID() ~= outfitID then return nil, "unavailable" end
+    end
+    return BuildLook(outfitID)
+end
+
 local WEARING = "|cff7fd17fWearing now|r"
 
 local function Show(outfitID)
@@ -190,18 +201,15 @@ local function Show(outfitID)
         local sub = SituationText(info and info.situationCategories)
         if wearing then sub = sub and (WEARING .. "  ·  " .. sub) or WEARING end
         SetHeader(info and info.name or "", sub)
-        if TransmogWindowShown() then
-            SetMessage("Close the transmog window to preview outfits here.")
-            return
-        end
-        pcall(O.ChangeViewedOutfit, outfitID)
-        if O.GetCurrentlyViewedOutfitID() ~= outfitID then
-            SetMessage("This outfit can't be previewed right now.")
-            return
-        end
+    end
+    local look, reason = ReadLook(outfitID)
+    if not look then
+        SetMessage(reason == "transmog" and "Close the transmog window to preview outfits here."
+            or "This outfit can't be previewed right now.")
+        return
     end
     SetMessage(nil)
-    Dress(BuildLook(outfitID))
+    Dress(look)
 end
 
 ---------------------------------------------------------------------------
@@ -372,6 +380,22 @@ function Preview.Hover(outfitID)
     C_Timer.After(HOVER_DELAY, function()
         if token == hoverToken and Preview.IsOpen() then Show(outfitID) end
     end)
+end
+
+-- A chat link for an outfit (EQUIPPED = your gear), or nil and a reason ("transmog", "unavailable",
+-- "unsupported"). Shift-click on a row in the Outfits window. Works with the preview closed too.
+function Preview.GetLink(outfitID)
+    if not (Preview.IsSupported() and Compat.CanLinkOutfits()) then return nil, "unsupported" end
+    local look, reason = ReadLook(outfitID)
+    if not look then return nil, reason end
+    local list = {}
+    for invSlot = 1, INVSLOT_LAST_EQUIPPED or 19 do
+        local entry = look[invSlot]
+        list[invSlot] = entry and entry.info or ItemUtil.CreateItemTransmogInfo(0, 0, 0)
+    end
+    local ok, link = pcall(C_TransmogCollection.GetCustomSetHyperlinkFromItemTransmogInfoList, list)
+    if ok and type(link) == "string" and link ~= "" then return link end
+    return nil, "unavailable"
 end
 
 -- The mouse left a row before its hover fired.
