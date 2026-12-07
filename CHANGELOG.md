@@ -1,5 +1,15 @@
 # BetterTransmog
 
+## Unreleased
+
+### New
+
+- **Shift-click an outfit** in the Outfits window to link it in chat.
+
+### Improved
+
+- The What's new window has the same modern look as the Outfits window.
+
 ## v3.1.0 (2026-12-04)
 
 ### New

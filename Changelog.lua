@@ -290,7 +290,8 @@ local function CreateWindow()
     data = ns.GetChangelogData and ns.GetChangelogData() or {}
     ComputeNew()
 
-    frame = CreateFrame("Frame", "BetterTransmogChangelogFrame", UIParent, "BasicFrameTemplateWithInset")
+    frame = ns.Compat.CreatePanelFrame("BetterTransmogChangelogFrame", "BetterTransmog - What's New")
+    local top = frame.insetTop + 10 -- content starts this far below the frame's top
     frame:Hide()
     frame:SetFrameStrata("HIGH")
     frame:SetToplevel(true)
@@ -310,15 +311,14 @@ local function CreateWindow()
         f:StopMovingOrSizing()
         SavePosition()
     end)
-    if not frame.TitleText then
-        frame.TitleText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        frame.TitleText:SetPoint("TOP", 0, -5)
-    end
-    frame.TitleText:SetText("BetterTransmog - What's New")
 
-    -- Sidebar: version list
+    -- Sidebar: version list, on a slightly darker column
+    local sidebarBg = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
+    sidebarBg:SetPoint("TOPLEFT", frame.insetSide + 2, -frame.insetTop)
+    sidebarBg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", SIDEBAR_W + 14, frame.insetBottom)
+    sidebarBg:SetColorTexture(0, 0, 0, 0.25)
     local listScroll = CreateFrame("ScrollFrame", nil, frame)
-    listScroll:SetPoint("TOPLEFT", 10, -32)
+    listScroll:SetPoint("TOPLEFT", 10, -top)
     listScroll:SetPoint("BOTTOMLEFT", 10, 34)
     listScroll:SetWidth(SIDEBAR_W)
     listScroll:EnableMouseWheel(true)
@@ -338,14 +338,14 @@ local function CreateWindow()
     installed:SetText("Installed: " .. version)
 
     local divider = frame:CreateTexture(nil, "ARTWORK")
-    divider:SetColorTexture(1, 0.82, 0, 0.25)
+    divider:SetColorTexture(1, 1, 1, 0.08)
     divider:SetWidth(1)
-    divider:SetPoint("TOPLEFT", SIDEBAR_W + 14, -32)
-    divider:SetPoint("BOTTOMLEFT", SIDEBAR_W + 14, 10)
+    divider:SetPoint("TOPLEFT", SIDEBAR_W + 14, -frame.insetTop)
+    divider:SetPoint("BOTTOMLEFT", SIDEBAR_W + 14, frame.insetBottom)
 
     -- Notes for the selected version
     local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", CONTENT_X, -32)
+    scroll:SetPoint("TOPLEFT", CONTENT_X, -top)
     scroll:SetPoint("BOTTOMRIGHT", -32, 12)
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(CONTENT_W, 1)
