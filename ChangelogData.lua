@@ -6,7 +6,7 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
-		{ version = "Unreleased", date = nil, blocks = {
+		{ version = "v3.2.0", date = "2026-12-13", blocks = {
 			{ "h", "New" },
 			{ "li", 1, "|cffffd100Shift-click an outfit|r in the Outfits window to link it in chat." },
 			{ "li", 1, "|cffffd100Reorder your outfits|r in the Outfits window: drag an outfit up or down the list. The order is saved for each character." },
