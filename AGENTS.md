@@ -24,7 +24,8 @@ Author / credit: **Miauwware (pookie)** — "Made with love by Miauwware (pookie
    its minimum width) or use the setting slider, both applied live and saved to `previewWidth`.
    **Outfit list collapse** arrow (remembered).
 4. **Extended zoom** on the character preview; **Link outfit** button (chat link of the previewed outfit).
-5. **Outfits window** usable anywhere: left-click wear, drag to action bars, "show equipped gear" row,
+5. **Outfits window** usable anywhere: left-click wear, drag a row to reorder the list (order saved per
+   character), drag it out of the list to put it on action bars, "show equipped gear" row,
    active/locked/cooldown shown. **Preview** as its collapsible right side (title-bar arrow, remembered):
    while open, pointing at a row shows that outfit on your character without wearing it.
    Shift-click a row: link the outfit in chat. No lock toggle: the secure "outfit"
@@ -65,6 +66,10 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
   through their `OnEnter`/`OnLeave` scripts only. Shift-click linking: `shift-type1` = `ATTRIBUTE_NOOP`
   (the secure click does nothing) and a `PostClick` script builds the link (never `OnClick`). Opening/closing it resizes the window (moves the secure
   rows), so it is refused in combat.
+- Outfits window reordering: `OnDragStart`/`OnDragStop` on the rows; the list is sorted before rows are
+  filled (rows keep fixed anchors, only their contents/attributes change); the drag ghost and insertion
+  line are non-secure frames nothing secure anchors to. Leaving the list column mid-drag calls
+  `PickupOutfit` (drag to action bars). The window's OnHide (also at combat start) cancels the drag.
 - Secret values (12.0+): `C_Spell.GetSpellCooldown` can return secrets in combat. Check
   `Compat.IsSecret(v)` **before** testing, comparing or doing maths with such values.
 - Settings rows: custom row templates inherit no Blizzard row template/mixin and declare no XML scripts.
@@ -112,8 +117,9 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 ## Performance rules
 
 - Zero work while idle: no OnUpdate, no tickers. (Exceptions only while the user interacts: minimap
-  button and preview width handle OnUpdate while dragging (the grid reflows only on column/row changes
-  during the drag, exactly on release); the Outfits window listens to its events only while shown.)
+  button, preview width handle and Outfits row-reorder ghost OnUpdate while dragging (the grid reflows
+  only on column/row changes during the drag, exactly on release); the Outfits window listens to its
+  events only while shown.)
 - Nothing is built at load except the event frame and the settings category. Transmog hooks are
   installed when `Blizzard_Transmog` loads (`ns.OnTransmogLoaded`); the minimap button at
   `PLAYER_LOGIN` (if enabled); the Outfits and What's new windows on first open.
@@ -160,7 +166,8 @@ Shared state lives on the addon namespace `ns`; `_G.BetterTransmog` is a public 
 `BetterTransmogAccountDB` (account-wide):
 - Settings: `enhanceWindow`, `rememberPosition`, `previewWidth`, `extendedZoom`, `linkButton`, `showMinimap`, `showWhatsNew`.
 - UI state (no settings row): `outfitListCollapsed`, `minimapAngle`, `window` (`left`, `top`, `width`,
-  `height`), `outfitsWindow` (incl. `preview` = panel open), `changelogWindow`, `lastSeenVersion`, `blizzMoveHandled`.
+  `height`), `outfitsWindow` (incl. `preview` = panel open), `outfitOrder` (`[UnitGUID("player")]` =
+  list of outfitIDs; outfits not in it follow in Blizzard's order), `changelogWindow`, `lastSeenVersion`, `blizzMoveHandled`.
 - v2 migration (`MigrateV2` in Core.lua, runs while v2 keys exist, then deletes them):
   `TransmogFrame.CharacterPreviewFrameWidth` → `previewWidth`, `TransmogFrame.RestoreFramePosition` →
   `rememberPosition`, `MinimapButton.Hidden` → `showMinimap`, `MinimapButton.minimapPos` → `minimapAngle`,
