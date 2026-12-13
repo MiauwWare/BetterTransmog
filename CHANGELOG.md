@@ -5,10 +5,12 @@
 ### New
 
 - **Shift-click an outfit** in the Outfits window to link it in chat.
+- **Reorder your outfits** in the Outfits window: drag an outfit up or down the list. The order is saved for each character.
 
 ### Improved
 
 - The What's new window has the same modern look as the Outfits window.
+- To put an outfit on your action bars, drag it **out of** the Outfits window's list (dragging inside the list now reorders it).
 
 ## v3.1.0 (2026-12-04)
 
