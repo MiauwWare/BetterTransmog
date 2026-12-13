@@ -28,7 +28,9 @@ Made with love by Miauwware (pookie).
 Open it with a left-click on the minimap button, from the addons menu next to the minimap, or with
 `/btm`.
 
-- **Left-click** an outfit to wear it (click it again to take it off), **drag** it onto your action bars.
+- **Left-click** an outfit to wear it (click it again to take it off).
+- **Drag** an outfit up or down to reorder the list; the order is saved for each character.
+- **Drag** an outfit out of the list to put it on your action bars.
 - "Show equipped gear" to switch back to your own gear.
 - Shows which outfit you are wearing, which one is locked, and the swap cooldown. Lock outfits in
   Blizzard's transmog window.
