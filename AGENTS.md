@@ -26,7 +26,8 @@ Author / credit: **Miauwware (pookie)** — "Made with love by Miauwware (pookie
 4. **Extended zoom** on the character preview; **Link outfit** button (chat link of the previewed outfit).
 5. **Outfits window** usable anywhere: left-click wear, drag to action bars, "show equipped gear" row,
    active/locked/cooldown shown. **Preview** as its collapsible right side (title-bar arrow, remembered):
-   while open, pointing at a row shows that outfit on your character without wearing it. No lock toggle: the secure "outfit"
+   while open, pointing at a row shows that outfit on your character without wearing it.
+   Shift-click a row: link the outfit in chat. No lock toggle: the secure "outfit"
    action has none and the lock API is protected. Closes at combat start, reopens after; disabled during encounter restrictions.
 6. Minimap button (left: Outfits, right: settings, Shift: what's new, drag: move) + Addon Compartment entry.
 7. **All settings are findable via the Options search box.**
@@ -61,7 +62,8 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
   but Blizzard's transmog window only registers them while shown, so **never call it while
   `TransmogFrame` is shown** (it owns the viewed outfit and its pending changes then). No restore
   needed: the window views the active outfit again when it opens. The preview hooks into the secure rows
-  through their `OnEnter`/`OnLeave` scripts only. Opening/closing it resizes the window (moves the secure
+  through their `OnEnter`/`OnLeave` scripts only. Shift-click linking: `shift-type1` = `ATTRIBUTE_NOOP`
+  (the secure click does nothing) and a `PostClick` script builds the link (never `OnClick`). Opening/closing it resizes the window (moves the secure
   rows), so it is refused in combat.
 - Secret values (12.0+): `C_Spell.GetSpellCooldown` can return secrets in combat. Check
   `Compat.IsSecret(v)` **before** testing, comparing or doing maths with such values.
@@ -135,7 +137,7 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 | File | Responsibility |
 |---|---|
 | `BetterTransmog.toc` | Metadata, SavedVariables, supported clients, compartment functions, load order (Compat → Core → Window → Layout → Extras → Integrations → OutfitPreview → Outfits → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
-| `Compat.lua` | Per-client differences (see Multi-client design). Loaded first; no events, no frames. |
+| `Compat.lua` | Per-client differences (see Multi-client design), incl. `CreatePanelFrame` (modern `DefaultPanelFlatTemplate` window or classic fallback, used by every window). Loaded first; no events, no frames at load. |
 | `Core.lua` | DB defaults + v2 migration, event bus (`ns.RegisterEvent`), `ns.OnTransmogLoaded`, `ns.Print`, `ns.Clamp`, slash commands (`ns.RunCommand`), conditional `/rl`. |
 | `Window.lua` | Sessions, move/resize handles, bounds, position re-apply hooks, `ns.Window.Refresh/UpdateBounds/IsActive/IsSizing`, `ns.ResetWindow`. |
 | `Layout.lua` | Fluid anchors (apply/revert), preview width, background crop, outfit list collapse, grid reflow (`ns.Layout.Apply/Revert/Refresh/ScheduleReflow/MinWidth/DefaultWidth`). |
