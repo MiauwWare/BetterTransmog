@@ -58,6 +58,7 @@ local function InsertIntoChat(link)
     local open = (ChatFrameUtil and ChatFrameUtil.OpenChat) or ChatFrame_OpenChat
     if open then open(link) end
 end
+ns.InsertChatLink = InsertIntoChat -- also used by the Outfits window (shift-click)
 
 local function LinkOutfit()
     local link = GetOutfitLink()

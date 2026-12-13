@@ -21,8 +21,6 @@ local LIST_W = 290             -- the list column (= the whole window while the 
 local MIN_H, MAX_H, DEFAULT_H = 240, 900, 460
 local ROW_H = 44
 local ICON = 32
--- Inner margins of the window frame (DefaultPanelFlatTemplate: title bar 22 px, thin border).
-local CONTENT_TOP, CONTENT_INSET = 22, 3
 
 local CLEAR_SPELL_ID = Compat.CLEAR_OUTFIT_SPELL_ID
 
@@ -49,6 +47,10 @@ local function Row_OnDragStart(row)
     end
 end
 
+local function CanLink()
+    return Preview.IsSupported() and Compat.CanLinkOutfits()
+end
+
 local function Row_OnEnter(row)
     -- With the preview open the tooltip goes on the list's left, so it doesn't cover the preview.
     if Preview.IsOpen() then
@@ -67,6 +69,9 @@ local function Row_OnEnter(row)
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine("|cffffd200Left-click|r  wear", 1, 1, 1)
     GameTooltip:AddLine("|cffffd200Drag|r  put on an action bar", 1, 1, 1)
+    if CanLink() then
+        GameTooltip:AddLine("|cffffd200Shift-click|r  link in chat", 1, 1, 1)
+    end
     GameTooltip:Show()
     Preview.Hover(RowPreviewID(row))
 end
@@ -76,6 +81,20 @@ local function Row_OnLeave()
     Preview.CancelHover()
 end
 
+-- Shift-click links the outfit in chat. The rows' "shift-type1" is Blizzard's no-op value, so the
+-- secure click does nothing then; PostClick (not OnClick) runs after it, as our own code.
+local function Row_PostClick(row, button)
+    if button ~= "LeftButton" or not IsShiftKeyDown() then return end
+    local link, reason = Preview.GetLink(RowPreviewID(row))
+    if link then
+        ns.InsertChatLink(link)
+    elseif reason == "transmog" then
+        ns.Print("Close the transmog window to link outfits from here.")
+    else
+        ns.Print("Could not make a link for this outfit.")
+    end
+end
+
 -- Rows are secure action buttons: the click runs Blizzard's SECURE_ACTIONS.outfit, never our code.
 -- Never SetScript("OnClick") on them (that would replace the secure handler). Only touch their
 -- attributes, size, anchors and visibility out of combat.
@@ -83,6 +102,7 @@ local function CreateRow(parent)
     local row = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
     row:SetHeight(ROW_H)
     row:SetAttribute("useOnKeyDown", false)
+    row:SetAttribute("shift-type1", ATTRIBUTE_NOOP or "") -- shift-click links instead of wearing
     row:RegisterForClicks("LeftButtonUp")
     row:RegisterForDrag("LeftButton")
 
@@ -160,6 +180,7 @@ local function CreateRow(parent)
     row:SetScript("OnDragStart", Row_OnDragStart)
     row:SetScript("OnEnter", Row_OnEnter)
     row:SetScript("OnLeave", Row_OnLeave)
+    row:SetScript("PostClick", Row_PostClick)
     return row
 end
 
@@ -407,26 +428,9 @@ local function HookCombat()
     ns.RegisterEvent("PLAYER_REGEN_ENABLED", OnCombatEnd)
 end
 
--- Blizzard's modern flat panel where it exists, else the classic one.
-local function CreateWindowFrame()
-    local modern = not (C_XMLUtil and C_XMLUtil.GetTemplateInfo) or C_XMLUtil.GetTemplateInfo("DefaultPanelFlatTemplate")
-    local f = CreateFrame("Frame", "BetterTransmogOutfitsFrame", UIParent,
-        modern and "DefaultPanelFlatTemplate" or "BasicFrameTemplateWithInset")
-    local title = (f.TitleContainer and f.TitleContainer.TitleText) or f.TitleText
-    if not title then
-        title = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        title:SetPoint("TOP", 0, -5)
-    end
-    title:SetText("Outfits")
-    if modern then
-        local close = CreateFrame("Button", nil, f, "UIPanelCloseButtonDefaultAnchors")
-        close:SetScript("OnClick", function() f:Hide() end)
-    end
-    return f
-end
-
 local function CreateWindow()
-    frame = CreateWindowFrame()
+    frame = Compat.CreatePanelFrame("BetterTransmogOutfitsFrame", "Outfits")
+    local CONTENT_TOP, CONTENT_INSET = frame.insetTop, frame.insetBottom
     frame:Hide()
     frame:SetFrameStrata("MEDIUM")
     frame:SetToplevel(true)
@@ -447,7 +451,7 @@ local function CreateWindow()
 
     -- Darker list column, like the outfit list in Blizzard's transmog window.
     local listBg = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
-    listBg:SetPoint("TOPLEFT", CONTENT_INSET + 3, -CONTENT_TOP)
+    listBg:SetPoint("TOPLEFT", frame.insetSide + 2, -CONTENT_TOP)
     listBg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", LIST_W, CONTENT_INSET)
     if HasAtlas("transmog-outfit-darkbg") then
         listBg:SetAtlas("transmog-outfit-darkbg", false)
