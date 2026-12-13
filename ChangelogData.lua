@@ -9,8 +9,10 @@ function ns.GetChangelogData()
 		{ version = "Unreleased", date = nil, blocks = {
 			{ "h", "New" },
 			{ "li", 1, "|cffffd100Shift-click an outfit|r in the Outfits window to link it in chat." },
+			{ "li", 1, "|cffffd100Reorder your outfits|r in the Outfits window: drag an outfit up or down the list. The order is saved for each character." },
 			{ "h", "Improved" },
 			{ "li", 1, "The What's new window has the same modern look as the Outfits window." },
+			{ "li", 1, "To put an outfit on your action bars, drag it |cffffd100out of|r the Outfits window's list (dragging inside the list now reorders it)." },
 		} },
 		{ version = "v3.1.0", date = "2026-12-04", blocks = {
 			{ "h", "New" },

@@ -1,6 +1,7 @@
 -- BetterTransmog: Outfits window
 -- A small window, usable anywhere, to switch between your saved transmog outfits (no transmogrifier
--- needed): left-click = wear (again = take it off), drag = put it on an action bar.
+-- needed): left-click = wear (again = take it off), drag = reorder the list (the order is saved per
+-- character), drag out of the list = put it on an action bar.
 --
 -- Changing the displayed outfit is protected (ChangeDisplayedOutfit / ChangeToOutfit cast the outfit
 -- spell), so each row is a SecureActionButton using Blizzard's own "outfit" action (the one /outfit
@@ -24,10 +25,17 @@ local ICON = 32
 
 local CLEAR_SPELL_ID = Compat.CLEAR_OUTFIT_SPELL_ID
 
+local DRAG_ALPHA = 0.35        -- the row being dragged
+local SCROLL_EDGE = 24         -- dragging this close to the list's top/bottom scrolls it
+local SCROLL_SPEED = 360       -- px per second
+
 local frame
 local rows = {}
 local equippedRow
 local reopenAfterCombat = false
+local order = {}               -- outfitIDs in the order the rows show them
+local drag                     -- { outfitID, slot } while a row is dragged to reorder
+local StartReorder, StopReorder
 
 ---------------------------------------------------------------------------
 -- Rows
@@ -38,13 +46,19 @@ local function RowPreviewID(row)
     return row.outfitID
 end
 
+-- Outfit rows: dragging reorders them; leaving the list picks the outfit up for the action bars.
+-- "Show equipped gear" isn't part of the list: dragging it picks it up right away.
 local function Row_OnDragStart(row)
     if InCombatLockdown() then return end
     if row.isEquipped then
         C_TransmogOutfitInfo.PickupOutfit(0) -- 0 = the "show equipped gear" entry
     elseif row.outfitID then
-        C_TransmogOutfitInfo.PickupOutfit(row.outfitID)
+        StartReorder(row)
     end
+end
+
+local function Row_OnDragStop()
+    StopReorder(true)
 end
 
 local function CanLink()
@@ -52,6 +66,7 @@ local function CanLink()
 end
 
 local function Row_OnEnter(row)
+    if drag then return end -- no tooltips or preview while reordering
     -- With the preview open the tooltip goes on the list's left, so it doesn't cover the preview.
     if Preview.IsOpen() then
         GameTooltip:SetOwner(row, "ANCHOR_NONE")
@@ -68,7 +83,12 @@ local function Row_OnEnter(row)
     end
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine("|cffffd200Left-click|r  wear", 1, 1, 1)
-    GameTooltip:AddLine("|cffffd200Drag|r  put on an action bar", 1, 1, 1)
+    if row.isEquipped then
+        GameTooltip:AddLine("|cffffd200Drag|r  put on an action bar", 1, 1, 1)
+    else
+        GameTooltip:AddLine("|cffffd200Drag|r  reorder", 1, 1, 1)
+        GameTooltip:AddLine("|cffffd200Drag out of the list|r  put on an action bar", 1, 1, 1)
+    end
     if CanLink() then
         GameTooltip:AddLine("|cffffd200Shift-click|r  link in chat", 1, 1, 1)
     end
@@ -178,6 +198,7 @@ local function CreateRow(parent)
     row.Info:SetWordWrap(false)
 
     row:SetScript("OnDragStart", Row_OnDragStart)
+    row:SetScript("OnDragStop", Row_OnDragStop)
     row:SetScript("OnEnter", Row_OnEnter)
     row:SetScript("OnLeave", Row_OnLeave)
     row:SetScript("PostClick", Row_PostClick)
@@ -211,6 +232,26 @@ end
 ---------------------------------------------------------------------------
 -- Refresh
 ---------------------------------------------------------------------------
+
+-- Saved order, per character (outfits belong to a character; the saved data is account-wide).
+-- Outfits not in it yet (new ones) come after, in Blizzard's order.
+local function OrderKey()
+    return UnitGUID("player")
+end
+
+local function SortOutfits(outfits)
+    local saved = ns.db.outfitOrder[OrderKey()]
+    if type(saved) ~= "table" or #saved == 0 then return outfits end
+    local rank = {}
+    for i, id in ipairs(saved) do rank[id] = i end
+    local apiPos = {}
+    for i, info in ipairs(outfits) do apiPos[info] = i end
+    local after = #saved
+    table.sort(outfits, function(a, b)
+        return (rank[a.outfitID] or after + apiPos[a]) < (rank[b.outfitID] or after + apiPos[b])
+    end)
+    return outfits
+end
 
 local function SituationText(categories)
     if type(categories) ~= "table" or #categories == 0 then return "" end
@@ -257,9 +298,11 @@ local function Refresh()
     SetState(equippedRow, gearDisplayed, OutfitInfo.IsEquippedGearOutfitLocked(),
         not restricted and not inEvent)
 
-    local outfits = OutfitInfo.GetOutfitsInfo() or {}
+    local outfits = SortOutfits(OutfitInfo.GetOutfitsInfo() or {})
     local content = frame.Content
+    wipe(order)
     for i, info in ipairs(outfits) do
+        order[i] = info.outfitID
         local row = rows[i]
         if not row then
             row = CreateRow(content)
@@ -276,6 +319,7 @@ local function Refresh()
         row.Info:SetText(SituationText(info.situationCategories))
         SetState(row, info.outfitID == activeID, OutfitInfo.IsLockedOutfit(info.outfitID),
             not restricted and (not inEvent or info.isEventOutfit))
+        if drag and drag.outfitID == info.outfitID then row:SetAlpha(DRAG_ALPHA) end
         row:Show()
     end
     for i = #outfits + 1, #rows do
@@ -289,10 +333,145 @@ local function Refresh()
     if restricted then
         frame.Status:SetText("|cffff6060Not available right now (encounter).|r")
     else
-        frame.Status:SetText("Left-click wear · Drag to action bar")
+        frame.Status:SetText("Left-click wear · Drag to reorder")
     end
     UpdateCooldowns()
     UpdatePreviewMarks()
+end
+
+---------------------------------------------------------------------------
+-- Reorder (drag a row up or down the list)
+---------------------------------------------------------------------------
+
+-- slot = the gap the row is dropped into: 0 = above the first row, #order = below the last.
+local function MoveOutfit(outfitID, slot)
+    local from
+    for i, id in ipairs(order) do
+        if id == outfitID then from = i break end
+    end
+    if not from then return end -- deleted while dragged
+    local to = slot >= from and slot or slot + 1
+    if to == from then return end
+    local ids = {}
+    for i, id in ipairs(order) do ids[i] = id end
+    table.remove(ids, from)
+    table.insert(ids, to, outfitID)
+    ns.db.outfitOrder[OrderKey()] = ids
+end
+
+local function IndexOf(outfitID)
+    for i, id in ipairs(order) do
+        if id == outfitID then return i end
+    end
+end
+
+-- OnUpdate of the drag ghost: runs only while a row is dragged.
+local function Reorder_OnUpdate(ghost, elapsed)
+    if not drag then
+        ghost:Hide()
+        return
+    end
+    local scale = frame:GetEffectiveScale()
+    local x, y = GetCursorPosition()
+    x, y = x / scale, y / scale
+
+    -- Out of the list column: hand the outfit to the cursor, to drop it on an action bar.
+    local left, top, bottom = frame:GetLeft(), frame:GetTop(), frame:GetBottom()
+    if not (left and top and bottom) or x < left or x > left + LIST_W or y > top or y < bottom then
+        local id = drag.outfitID
+        StopReorder(false)
+        if not InCombatLockdown() then C_TransmogOutfitInfo.PickupOutfit(id) end
+        return
+    end
+
+    ghost:ClearAllPoints()
+    ghost:SetPoint("LEFT", UIParent, "BOTTOMLEFT", x * scale / ghost:GetEffectiveScale() - 20,
+        y * scale / ghost:GetEffectiveScale())
+
+    -- Near the list's top or bottom edge: scroll.
+    local scroll, content = frame.Scroll, frame.Content
+    local sTop, sBottom = scroll:GetTop(), scroll:GetBottom()
+    local range = scroll:GetVerticalScrollRange()
+    if range > 0 then
+        local step = (y > sTop - SCROLL_EDGE and -1) or (y < sBottom + SCROLL_EDGE and 1) or 0
+        if step ~= 0 then
+            scroll:SetVerticalScroll(ns.Clamp(scroll:GetVerticalScroll() + step * SCROLL_SPEED * elapsed, 0, range))
+        end
+    end
+
+    -- The gap under the cursor. Dropping right above or below the row itself changes nothing.
+    local cy = ns.Clamp(y, sBottom, sTop)
+    local slot = ns.Clamp(math.floor((content:GetTop() - cy) / ROW_H + 0.5), 0, #order)
+    local from = IndexOf(drag.outfitID)
+    local line = frame.InsertLine
+    if from and slot ~= from and slot ~= from - 1 then
+        drag.slot = slot
+        line:ClearAllPoints()
+        line:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -slot * ROW_H + 1)
+        line:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, -slot * ROW_H + 1)
+        line:Show()
+    else
+        drag.slot = nil
+        line:Hide()
+    end
+end
+
+function StartReorder(row)
+    GameTooltip_Hide()
+    Preview.CancelHover()
+    drag = { outfitID = row.outfitID }
+    row:SetAlpha(DRAG_ALPHA)
+    local ghost = frame.DragGhost
+    ghost.Icon:SetTexture(row.Icon:GetTexture())
+    ghost.Name:SetText(row.Name:GetText())
+    ghost:Show()
+end
+
+-- drop: put the row where the line shows (false: cancel, or it left the list).
+function StopReorder(drop)
+    if not drag then return end
+    local d = drag
+    drag = nil
+    frame.DragGhost:Hide()
+    frame.InsertLine:Hide()
+    if drop and d.slot then MoveOutfit(d.outfitID, d.slot) end
+    Refresh() -- new order, and the dragged row's normal look
+end
+
+-- Not secure, never anchored to by the secure rows.
+local function CreateReorderWidgets(content)
+    local ghost = CreateFrame("Frame", nil, frame)
+    ghost:SetFrameStrata("TOOLTIP")
+    ghost:SetSize(LIST_W - 56, ROW_H)
+    ghost:EnableMouse(false)
+    ghost:Hide()
+    local bg = ghost:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0, 0, 0, 0.75)
+    ghost.Icon = ghost:CreateTexture(nil, "ARTWORK")
+    ghost.Icon:SetSize(ICON, ICON)
+    ghost.Icon:SetPoint("LEFT", 8, 0)
+    local border = ghost:CreateTexture(nil, "OVERLAY")
+    border:SetAtlas("transmog-outfit-spellframe", false)
+    border:SetSize(ICON + 10, ICON + 10)
+    border:SetPoint("CENTER", ghost.Icon)
+    ghost.Name = ghost:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    ghost.Name:SetPoint("LEFT", ghost.Icon, "RIGHT", 10, 0)
+    ghost.Name:SetPoint("RIGHT", -6, 0)
+    ghost.Name:SetJustifyH("LEFT")
+    ghost.Name:SetWordWrap(false)
+    ghost:SetScript("OnUpdate", Reorder_OnUpdate)
+    frame.DragGhost = ghost
+
+    -- A frame (not a texture on content) so it draws above the rows.
+    local line = CreateFrame("Frame", nil, content)
+    line:SetHeight(2)
+    line:SetFrameLevel(content:GetFrameLevel() + 50)
+    line:Hide()
+    local tex = line:CreateTexture(nil, "OVERLAY")
+    tex:SetAllPoints()
+    tex:SetColorTexture(1, 0.82, 0, 0.9)
+    frame.InsertLine = line
 end
 
 ---------------------------------------------------------------------------
@@ -489,7 +668,8 @@ local function CreateWindow()
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(LIST_W - 56, 1)
     scroll:SetScrollChild(content)
-    frame.Content = content
+    frame.Scroll, frame.Content = scroll, content
+    CreateReorderWidgets(content)
 
     frame.Empty = frame:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     frame.Empty:SetPoint("TOPLEFT", scroll, "TOPLEFT", 4, -8)
@@ -527,7 +707,10 @@ local function CreateWindow()
         if Compat.hasRestrictionEvent then f:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED") end
         Refresh()
     end)
-    frame:SetScript("OnHide", function(f) f:UnregisterAllEvents() end)
+    frame:SetScript("OnHide", function(f)
+        f:UnregisterAllEvents()
+        StopReorder(false)
+    end)
 
     tinsert(UISpecialFrames, "BetterTransmogOutfitsFrame") -- Escape closes it
     RestorePosition()

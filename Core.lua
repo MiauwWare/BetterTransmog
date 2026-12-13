@@ -26,6 +26,7 @@ ns.DEFAULTS = {
     showWhatsNew = false,     -- opt-in: open the What's new window once after an update (else a chat line)
     window = {},              -- transmog window: left, top (UIParent coordinates), width, height
     outfitsWindow = {},       -- Outfits window: point, relPoint, x, y, height, preview (panel open)
+    outfitOrder = {},         -- Outfits window list order: [player GUID] = { outfitID, ... }
     changelogWindow = {},     -- What's new window: point, relPoint, x, y, height
     -- lastSeenVersion (no default): the addon version the player last logged in with
     -- blizzMoveHandled (no default): BlizzMove was told once to leave the transmog window alone
