@@ -6,7 +6,7 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
-		{ version = "Unreleased", date = nil, blocks = {
+		{ version = "v3.2.1", date = "2026-12-15", blocks = {
 			{ "h", "Fixed" },
 			{ "li", 1, "With |cffffd100Extended zoom|r on, the character preview no longer starts zoomed far out: the transmog window and the Outfits window's preview start at Blizzard's usual distance again." },
 			{ "li", 1, "The preview's |cffffd100reset|r button keeps the extended zoom range, in the transmog window and in the Outfits window's preview." },
