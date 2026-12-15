@@ -17,17 +17,32 @@ local linkButton
 ---------------------------------------------------------------------------
 
 -- Blizzard sets up the preview camera each time the window opens (TransitionToModelSceneID) or the
--- view is reset; widen its zoom range right after. Never narrows it.
+-- view is reset (Reset, which calls TransitionToModelSceneID again); widen its zoom range right
+-- after. Never narrows it.
+-- The orbit camera stores its zoom as a percentage of the range, and SetMin/MaxZoomDistance keep that
+-- percentage, not the distance. Blizzard's transmog camera starts fully zoomed out (distance = max),
+-- so raising the max would push the camera out to our max. Put Blizzard's distance back afterwards
+-- so the starting view (and the view after Reset) stays Blizzard's.
 local function ApplyZoom(scene)
     if not ns.db.extendedZoom then return end
     local camera = scene.GetActiveCamera and scene:GetActiveCamera()
     if not (camera and camera.GetMinZoomDistance and camera.SetMinZoomDistance) then return end
     local minZoom, maxZoom = camera:GetMinZoomDistance(), camera:GetMaxZoomDistance()
-    if type(minZoom) == "number" and minZoom > ZOOM_MIN then camera:SetMinZoomDistance(ZOOM_MIN) end
-    if type(maxZoom) == "number" and maxZoom < ZOOM_MAX then camera:SetMaxZoomDistance(ZOOM_MAX) end
+    if type(minZoom) ~= "number" or type(maxZoom) ~= "number" then return end
+    if minZoom <= ZOOM_MIN and maxZoom >= ZOOM_MAX then return end
+    local distance = camera.GetZoomDistance and camera:GetZoomDistance()
+    if minZoom > ZOOM_MIN then camera:SetMinZoomDistance(ZOOM_MIN) end
+    if maxZoom < ZOOM_MAX then camera:SetMaxZoomDistance(ZOOM_MAX) end
+    if type(distance) == "number" and camera.SetZoomDistance then camera:SetZoomDistance(distance) end
 end
 
-ns.ExtendZoom = ApplyZoom -- also used by the Outfits window's preview
+-- Keeps the extended range on a scene whenever its camera is set up again, including its reset
+-- button (ModelSceneControlFrame → scene:Reset()). Used for Blizzard's transmog preview and the
+-- Outfits window's preview.
+function ns.HookExtendedZoom(scene)
+    if scene.TransitionToModelSceneID then hooksecurefunc(scene, "TransitionToModelSceneID", ApplyZoom) end
+    if scene.Reset then hooksecurefunc(scene, "Reset", ApplyZoom) end
+end
 
 -- Setting turned on while the window is open. (Turning it off takes effect the next time the window
 -- opens: Blizzard then sets the camera up from scratch.)
@@ -121,10 +136,7 @@ ns.OnTransmogLoaded(function(frame)
     local preview = frame.CharacterPreview
     if preview then
         local scene = preview.ModelScene
-        if scene then
-            if scene.TransitionToModelSceneID then hooksecurefunc(scene, "TransitionToModelSceneID", ApplyZoom) end
-            if scene.Reset then hooksecurefunc(scene, "Reset", ApplyZoom) end
-        end
+        if scene then ns.HookExtendedZoom(scene) end
         CreateLinkButton(preview)
     end
     CreateSettingsButton(frame)

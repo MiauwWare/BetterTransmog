@@ -277,6 +277,7 @@ local function CreateArea()
     scene = ok and s or nil
     if scene then
         scene:SetAllPoints()
+        if ns.HookExtendedZoom then ns.HookExtendedZoom(scene) end -- also after its reset button
         local okControls, controls = pcall(CreateFrame, "Frame", nil, scene, "ModelSceneControlFrameTemplate")
         if okControls and controls and controls.SetModelScene then
             controls:SetPoint("BOTTOM", 0, 14)
@@ -323,7 +324,6 @@ local function CreateArea()
         a:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
         scene:TransitionToModelSceneID(MODEL_SCENE_ID, CAMERA_TRANSITION_TYPE_IMMEDIATE,
             CAMERA_MODIFICATION_TYPE_DISCARD, true)
-        if ns.ExtendZoom then ns.ExtendZoom(scene) end
         LoadCharacter()
         Reread() -- the outfit may have changed while the window was closed
     end)
