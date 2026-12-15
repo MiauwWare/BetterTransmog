@@ -6,6 +6,11 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
+		{ version = "Unreleased", date = nil, blocks = {
+			{ "h", "Fixed" },
+			{ "li", 1, "With |cffffd100Extended zoom|r on, the character preview no longer starts zoomed far out: the transmog window and the Outfits window's preview start at Blizzard's usual distance again." },
+			{ "li", 1, "The preview's |cffffd100reset|r button keeps the extended zoom range, in the transmog window and in the Outfits window's preview." },
+		} },
 		{ version = "v3.2.0", date = "2026-12-13", blocks = {
 			{ "h", "New" },
 			{ "li", 1, "|cffffd100Shift-click an outfit|r in the Outfits window to link it in chat." },
