@@ -1,5 +1,12 @@
 # BetterTransmog
 
+## Unreleased
+
+### Fixed
+
+- With **Extended zoom** on, the character preview no longer starts zoomed far out: the transmog window and the Outfits window's preview start at Blizzard's usual distance again.
+- The preview's **reset** button keeps the extended zoom range, in the transmog window and in the Outfits window's preview.
+
 ## v3.2.0 (2026-12-13)
 
 ### New
