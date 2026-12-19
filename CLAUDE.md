@@ -28,8 +28,9 @@ Author / credit: **Miauwware (pookie)** — "Made with love by Miauwware (pookie
    wear it (the already-worn outfit's row does nothing, so the first click can't take it off); with the
    preview closed, click = wear (again = take it off). Drag a row to reorder the list (order saved per
    character), drag it out of the list to put it on action bars, "show equipped gear" row,
-   active/locked/cooldown shown. **Preview** as its collapsible right side (title-bar arrow, remembered)
-   shows the clicked outfit on your character without wearing it. No hover preview.
+   active/locked/cooldown shown. **Preview** as its collapsible right side (drawer tab on the list's right
+   edge, vertically centered; **open by default**, closing it is remembered) shows the clicked outfit on
+   your character without wearing it. No hover preview.
    Shift-click a row: link the outfit in chat. No lock toggle: the secure "outfit"
    action has none and the lock API is protected. Closes at combat start, reopens after; disabled during encounter restrictions.
 6. Minimap button (left: Outfits, right: settings, Shift: what's new, drag: move) + Addon Compartment entry.
@@ -172,7 +173,7 @@ Shared state lives on the addon namespace `ns`; `_G.BetterTransmog` is a public 
 `BetterTransmogAccountDB` (account-wide):
 - Settings: `enhanceWindow`, `rememberPosition`, `previewWidth`, `extendedZoom`, `linkButton`, `showMinimap`, `showWhatsNew`.
 - UI state (no settings row): `outfitListCollapsed`, `minimapAngle`, `window` (`left`, `top`, `width`,
-  `height`), `outfitsWindow` (incl. `preview` = panel open), `outfitOrder` (`[UnitGUID("player")]` =
+  `height`), `outfitsWindow` (incl. `preview` = panel open; `nil` counts as open, only `false` keeps it closed), `outfitOrder` (`[UnitGUID("player")]` =
   list of outfitIDs; outfits not in it follow in Blizzard's order), `changelogWindow`, `lastSeenVersion`, `blizzMoveHandled`.
 - v2 migration (`MigrateV2` in Core.lua, runs while v2 keys exist, then deletes them):
   `TransmogFrame.CharacterPreviewFrameWidth` → `previewWidth`, `TransmogFrame.RestoreFramePosition` →
