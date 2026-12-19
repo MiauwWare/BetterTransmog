@@ -78,13 +78,14 @@ addon thinks it is on. `/reload`, and check at least:
 - [ ] Dragging the preview's right edge (and the settings slider) changes the preview width live; it
       stops where the wardrobe would get too narrow; the background is cropped, not stretched.
 - [ ] Resizing from tall to short: the last row of the grid never overlaps the page buttons.
-- [ ] Collapse/expand the outfit list (arrow left of the preview); the Situations tab still fits.
+- [ ] Collapse/expand the outfit list (red button at the top-left of the preview); the Situations tab still fits.
 - [ ] Extended zoom: the mouse wheel zooms further in and out. Link outfit puts a link in chat.
 - [ ] Settings cog in the title bar opens the settings without closing the transmog window.
 - [ ] Turn "Enhance the transmog window" off and on while it is open: it switches between Blizzard's
       layout and ours without errors.
 - [ ] Outfits window (`/btm`): left-click wears (again: takes it off), dragging to an action bar
-      works, "show equipped gear" works, the cooldown swirl shows, locked outfits sparkle. Entering
+      works, "show equipped gear" works, the cooldown swirl shows, locked outfits sparkle, right-clicking an
+      icon locks/unlocks it (nothing left behind on the action bars), the red preview button opens/closes the preview. Entering
       combat closes it and it reopens after; opening it in combat opens it after; no errors (no
       ADDON_ACTION_FORBIDDEN / BLOCKED).
 - [ ] Minimap button: left-click outfits, right-click settings, Shift-click what's new, drag works.
