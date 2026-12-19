@@ -9,6 +9,10 @@
 - The Outfits window's scroll bar is slimmer and only shows up when your outfits don't all fit.
 - **Open and close the preview** with the eye button next to the close button. The preview is now open the first time you use the Outfits window, and clicking an outfit's name opens it too.
 
+### Fixed
+
+- The Outfits window's tooltips no longer say **Right Click to toggle lock appearance**. Addons can't lock outfits, so right-clicking there never did anything. To lock an outfit, right-click it in your spellbook, on your action bars or in the transmog window. Reported by BlueDragon515, thank you!
+
 ## v3.2.1 (2026-12-15)
 
 ### Fixed
