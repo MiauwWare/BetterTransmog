@@ -24,10 +24,12 @@ Author / credit: **Miauwware (pookie)** — "Made with love by Miauwware (pookie
    its minimum width) or use the setting slider, both applied live and saved to `previewWidth`.
    **Outfit list collapse** arrow (remembered).
 4. **Extended zoom** on the character preview; **Link outfit** button (chat link of the previewed outfit).
-5. **Outfits window** usable anywhere: left-click wear, drag a row to reorder the list (order saved per
-   character), drag it out of the list to put it on action bars, "show equipped gear" row,
-   active/locked/cooldown shown. **Preview** as its collapsible right side (title-bar arrow, remembered):
-   while open, pointing at a row shows that outfit on your character without wearing it.
+5. **Outfits window** usable anywhere. Each row is two parts, like Blizzard's outfit list: click the
+   **icon** = wear (again = take it off), click the **name** = select it and show it in the preview
+   (opens the preview if closed). Drag a row to reorder the list (order saved per character), drag it
+   out of the list to put it on action bars, "show equipped gear" row, active/locked/cooldown shown.
+   **Preview** as its collapsible right side: eye button in the title bar next to the close button
+   (**open by default**, closing it is remembered). No hover preview.
    Shift-click a row: link the outfit in chat. No lock toggle: the secure "outfit"
    action has none and the lock API is protected. Closes at combat start, reopens after; disabled during encounter restrictions.
 6. Minimap button (left: Outfits, right: settings, Shift: what's new, drag: move) + Addon Compartment entry.
@@ -52,21 +54,25 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
   column/row count or (after a resize ends) the view size changed.
 - Changing the displayed outfit is **protected** (`ChangeDisplayedOutfit`, `ClearDisplayedOutfit`,
   `ChangeToOutfit` → ADDON_ACTION_FORBIDDEN from addon code; the API docs don't say so). The Outfits
-  window's rows are `SecureActionButtonTemplate` buttons with `type1 = "outfit"`, `action` =
-  `toggle`/`clear`, `outfit-index` = `playerFacingOutfitIndex` (Blizzard's `SECURE_ACTIONS.outfit`).
-  Never `SetScript("OnClick")` on them; set attributes/anchors/visibility only out of combat. Their
-  whole anchor chain (scroll frame, content, …) must be frames only, never a texture/font string.
+  window's rows are plain frames with two buttons: `row.Action` (the icon) is a
+  `SecureActionButtonTemplate` button with `type1 = "outfit"`, `action` = `toggle`/`clear`,
+  `outfit-index` = `playerFacingOutfitIndex` (Blizzard's `SECURE_ACTIONS.outfit`); `row.Select` (the
+  name card) is a plain button whose `OnClick` selects/previews (our code, nothing protected).
+  Never `SetScript("OnClick")` on the secure icon; set its attributes and the rows' anchors/visibility
+  only out of combat. Their whole anchor chain (row, scroll frame, content, …) must be frames only,
+  never a texture/font string.
   The window hides on `PLAYER_REGEN_DISABLED` (last moment it can) and reopens on
   `PLAYER_REGEN_ENABLED`. It never opens TransmogFrame.
 - Outfit preview (OutfitPreview.lua) calls `C_TransmogOutfitInfo.ChangeViewedOutfit` (not protected)
   to read an outfit with `GetViewedOutfitSlotInfo`. Its `VIEWED_TRANSMOG_OUTFIT_*` events are synchronous,
   but Blizzard's transmog window only registers them while shown, so **never call it while
   `TransmogFrame` is shown** (it owns the viewed outfit and its pending changes then). No restore
-  needed: the window views the active outfit again when it opens. The preview hooks into the secure rows
-  through their `OnEnter`/`OnLeave` scripts only. Shift-click linking: `shift-type1` = `ATTRIBUTE_NOOP`
-  (the secure click does nothing) and a `PostClick` script builds the link (never `OnClick`). Opening/closing it resizes the window (moves the secure
-  rows), so it is refused in combat.
-- Outfits window reordering: `OnDragStart`/`OnDragStop` on the rows; the list is sorted before rows are
+  needed: the window views the active outfit again when it opens. The preview is driven by the
+  non-secure name cards (`Preview.Select`, or `SetPreviewOpen(true, id)` when closed). Shift-click
+  linking: on the secure icon `shift-type1` = `ATTRIBUTE_NOOP` and a `PostClick` script builds the link
+  (never `OnClick`); the name card links from its own `OnClick`. Opening/closing the preview resizes
+  the window (moves the secure rows), so it is refused in combat.
+- Outfits window reordering: `OnDragStart`/`OnDragStop` on both parts of a row; the list is sorted before rows are
   filled (rows keep fixed anchors, only their contents/attributes change); the drag ghost and insertion
   line are non-secure frames nothing secure anchors to. Leaving the list column mid-drag calls
   `PickupOutfit` (drag to action bars). The window's OnHide (also at combat start) cancels the drag.
@@ -143,14 +149,14 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 | File | Responsibility |
 |---|---|
 | `BetterTransmog.toc` | Metadata, SavedVariables, supported clients, compartment functions, load order (Compat → Core → Window → Layout → Extras → Integrations → OutfitPreview → Outfits → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
-| `Compat.lua` | Per-client differences (see Multi-client design), incl. `CreatePanelFrame` (modern `DefaultPanelFlatTemplate` window or classic fallback, used by every window). Loaded first; no events, no frames at load. |
+| `Compat.lua` | Per-client differences (see Multi-client design), incl. `CreatePanelFrame` (modern `DefaultPanelFlatTemplate` window or classic fallback, used by every window; sets `TitleText`, `CloseButton` and the `inset*` margins). Loaded first; no events, no frames at load. |
 | `Core.lua` | DB defaults + v2 migration, event bus (`ns.RegisterEvent`), `ns.OnTransmogLoaded`, `ns.Print`, `ns.Clamp`, slash commands (`ns.RunCommand`), conditional `/rl`. |
 | `Window.lua` | Sessions, move/resize handles, bounds, position re-apply hooks, `ns.Window.Refresh/UpdateBounds/IsActive/IsSizing`, `ns.ResetWindow`. |
 | `Layout.lua` | Fluid anchors (apply/revert), preview width, background crop, outfit list collapse, grid reflow (`ns.Layout.Apply/Revert/Refresh/ScheduleReflow/MinWidth/DefaultWidth`). |
 | `Extras.lua` | Extended zoom (`ns.HookExtendedZoom`, `ns.RefreshZoom`; keeps Blizzard's starting zoom distance, re-applied after the scene's reset button), Link outfit button (`ns.UpdateLinkButton`), title-bar settings cog. |
 | `Integrations.lua` | BlizzMove hand-off (once, `db.blizzMoveHandled`); one-time chat note for v2 upgraders whose Plumber outfit picker v2 had turned off (`ns.migratedFromV2`); why BetterWardrobe needs no code. |
-| `OutfitPreview.lua` | Outfits window's collapsible preview (`ns.OutfitPreview`: `Attach/SetShown/IsOpen/Hover/CancelHover/GetPreviewedID`); a `PanningModelSceneMixinTemplate` scene with Blizzard's transmog scene 290, built on first open. Uses `ns.Layout.FitBackground` and `ns.HookExtendedZoom`. |
-| `Outfits.lua` | Outfits window (`ns.ShowOutfits/ToggleOutfits`): `DefaultPanelFlatTemplate` (classic template fallback), list column 290 px, grows by the preview's width while it is open. |
+| `OutfitPreview.lua` | Outfits window's collapsible preview (`ns.OutfitPreview`: `Attach/SetShown/IsOpen/Select/GetPreviewedID/GetLink`); a `PanningModelSceneMixinTemplate` scene with Blizzard's transmog scene 290, built on first open. Uses `ns.Layout.FitBackground` and `ns.HookExtendedZoom`. |
+| `Outfits.lua` | Outfits window (`ns.ShowOutfits/ToggleOutfits`): `DefaultPanelFlatTemplate` (classic template fallback), list column 300 px drawn like Blizzard's outfit list (`transmog-outfit-*` atlases: spell-frame icon + card rows, dark column, divider lines; color fallbacks when an atlas is missing), Blizzard's `MinimalScrollBar` via `ScrollUtil.InitScrollFrameWithScrollBar` shown only while the list overflows (wheel-only fallback), grows by the preview's width while it is open. |
 | `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`) + `BetterTransmog_OnAddonCompartment*` globals. |
 | `ChangelogData.lua` | **GENERATED** from `CHANGELOG.md` by `tools/make_changelog.py`. Never edit by hand. |
 | `Changelog.lua` | What's new window (`ns.ShowChangelog/ToggleChangelog`); after an update: one chat line, or the window if `showWhatsNew` (default **off**). |
@@ -166,7 +172,7 @@ Shared state lives on the addon namespace `ns`; `_G.BetterTransmog` is a public 
 `BetterTransmogAccountDB` (account-wide):
 - Settings: `enhanceWindow`, `rememberPosition`, `previewWidth`, `extendedZoom`, `linkButton`, `showMinimap`, `showWhatsNew`.
 - UI state (no settings row): `outfitListCollapsed`, `minimapAngle`, `window` (`left`, `top`, `width`,
-  `height`), `outfitsWindow` (incl. `preview` = panel open), `outfitOrder` (`[UnitGUID("player")]` =
+  `height`), `outfitsWindow` (incl. `preview` = panel open; `nil` counts as open, only `false` keeps it closed), `outfitOrder` (`[UnitGUID("player")]` =
   list of outfitIDs; outfits not in it follow in Blizzard's order), `changelogWindow`, `lastSeenVersion`, `blizzMoveHandled`.
 - v2 migration (`MigrateV2` in Core.lua, runs while v2 keys exist, then deletes them):
   `TransmogFrame.CharacterPreviewFrameWidth` → `previewWidth`, `TransmogFrame.RestoreFramePosition` →
