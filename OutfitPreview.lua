@@ -1,7 +1,7 @@
 -- BetterTransmog: outfit preview (the collapsible right side of the Outfits window)
--- Shows a saved outfit on your character without wearing it: while the preview is open, clicking an
--- outfit in the list shows it here (clicking it again wears it: Outfits.lua). The tab on the list's
--- right edge opens and closes the preview (remembered).
+-- Shows a saved outfit on your character without wearing it: clicking an outfit's name in the list
+-- shows it here (its icon wears it: Outfits.lua). The eye button in the window's title bar opens and
+-- closes the preview (open by default, remembered).
 --
 -- How: an outfit's appearances can only be read for the "viewed" outfit (the one Blizzard's transmog
 -- window is editing), so a preview calls C_TransmogOutfitInfo.ChangeViewedOutfit (not protected) and
@@ -184,8 +184,8 @@ local function ReadLook(outfitID)
 end
 
 local WEARING = "|cff7fd17fWearing now|r"
-local HINT_WEAR = "Click it again in the list to wear it."
-local HINT_GEAR = "Click it again in the list to show your gear."
+local HINT_WEAR = "Click its icon in the list to wear it."
+local HINT_GEAR = "Click its icon in the list to show your gear."
 
 local function Show(outfitID)
     if not (area and scene) then return end
@@ -194,7 +194,7 @@ local function Show(outfitID)
     local O = C_TransmogOutfitInfo
     if outfitID == nil then
         SetHeader("Preview", nil, nil)
-        SetMessage("Click an outfit in the list to see it here.")
+        SetMessage("Click an outfit's name in the list to see it here.")
         return
     end
     if outfitID == EQUIPPED then
@@ -359,12 +359,16 @@ function Preview.GetPreviewedID()
 end
 
 -- Shows or hides the preview area. The Outfits window sizes itself around it and saves the state.
--- Opening with nothing chosen yet shows what you wear now.
-function Preview.SetShown(shown)
+-- outfitID (optional, when showing): the outfit to show. Else the last one, or (nothing chosen yet)
+-- what you wear now.
+function Preview.SetShown(shown, outfitID)
     if not (owner and Preview.IsSupported()) then return end
     if shown then
         if not area then CreateArea() end
-        if previewID == nil then
+        if outfitID ~= nil then
+            previewID = outfitID
+            if area:IsShown() then Show(outfitID) end -- already open: OnShow won't run
+        elseif previewID == nil then
             local O = C_TransmogOutfitInfo
             local id = O.IsEquippedGearOutfitDisplayed() and EQUIPPED or O.GetActiveOutfitID()
             if id ~= EQUIPPED and (not id or id == 0) then id = nil end
