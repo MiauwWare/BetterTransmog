@@ -12,6 +12,8 @@ function ns.GetChangelogData()
 			{ "li", 1, "The Outfits window looks like the outfit list in Blizzard's transmog window: the same outfit cards, icons, dividers and |cffffd100Show Currently Equipped Gear|r row." },
 			{ "li", 1, "The Outfits window's scroll bar is slimmer and only shows up when your outfits don't all fit." },
 			{ "li", 1, "|cffffd100Open and close the preview|r with the eye button next to the close button. The preview is now open the first time you use the Outfits window, and clicking an outfit's name opens it too." },
+			{ "h", "Fixed" },
+			{ "li", 1, "The Outfits window's tooltips no longer say |cffffd100Right Click to toggle lock appearance|r. Addons can't lock outfits, so right-clicking there never did anything. To lock an outfit, right-click it in your spellbook, on your action bars or in the transmog window. Reported by BlueDragon515, thank you!" },
 		} },
 		{ version = "v3.2.1", date = "2026-12-15", blocks = {
 			{ "h", "Fixed" },
