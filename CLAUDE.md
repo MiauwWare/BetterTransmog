@@ -31,7 +31,11 @@ Author / credit: **Miauwware (pookie)** — "Made with love by Miauwware (pookie
    **Preview** as its collapsible right side: eye button in the title bar next to the close button
    (**open by default**, closing it is remembered). No hover preview.
    Shift-click a row: link the outfit in chat. No lock toggle: the secure "outfit"
-   action has none and the lock API is protected. Closes at combat start, reopens after; disabled during encounter restrictions.
+   action has none (nor does `/outfit`; both call `ChangeToOutfit`) and `ChangeDisplayedOutfit(…, toggleLock)`
+   is protected; only Blizzard's own transmog list, spellbook and action bars can lock. So the row
+   tooltips are built with `GameTooltip:ProcessInfo` (C_TooltipInfo `GetOutfit` / `GetSpellByID`) and a
+   `linePreCall` that cuts the outfit spell's description after its first paragraph (the rest is
+   "Lock Appearance: … <Right Click to toggle lock appearance>", spells 1247613/1247917). Closes at combat start, reopens after; disabled during encounter restrictions.
 6. Minimap button (left: Outfits, right: settings, Shift: what's new, drag: move) + Addon Compartment entry.
 7. **All settings are findable via the Options search box.**
 8. Works **together with BetterWardrobe** (no overlapping buttons, its tabs reflow too), Plumber and BlizzMove.

@@ -6,7 +6,8 @@
 --
 -- Changing the displayed outfit is protected (ChangeDisplayedOutfit / ChangeToOutfit cast the outfit
 -- spell), so each row is a SecureActionButton using Blizzard's own "outfit" action (the one /outfit
--- uses). That action has no lock toggle, so locking stays in Blizzard's transmog window / spellbook.
+-- uses). That action has no lock toggle, so locking stays in Blizzard's transmog window / spellbook /
+-- action bars, and the rows' tooltips leave out Blizzard's "Right Click to toggle lock" hint.
 -- Secure buttons make the window protected in combat: it closes when combat starts (the last moment it
 -- still can) and reopens after. It is also disabled while an encounter restriction is active.
 -- It never opens Blizzard's transmog window (that is what caused v2's taint errors).
@@ -96,6 +97,44 @@ local function Part_OnDragStop()
     StopReorder(true)
 end
 
+-- Blizzard's outfit tooltips (SetOutfit, and SetSpellByID for "show equipped gear") show the outfit
+-- spell's description, which ends with how to lock it: "Lock Appearance: … <Right Click to toggle lock
+-- appearance>". Not possible here (the secure "outfit" action has no lock, and toggling it is
+-- protected), so the tooltip is built from the same data with the description cut after its first
+-- paragraph: the lock part always follows a blank line, in every language.
+local DESCRIPTION_LINE = Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType.SpellDescription
+local tipSpellDescription      -- the spell's description, to recognize it if the line type differs
+local descriptionSeen = false  -- this pass already kept the description's first part
+
+local function DropLockHint(_, line)
+    local text = line.leftText
+    if type(text) ~= "string" or Compat.IsSecret(text) or line.rightText then return false end
+    if line.type ~= DESCRIPTION_LINE and text ~= tipSpellDescription then return false end
+    if descriptionSeen then return true end -- description split into lines: the rest is the lock part
+    descriptionSeen = true
+    local cut = text:find("\r?\n%s*\r?\n") or text:find("|n|n", 1, true)
+    if cut then line.leftText = text:sub(1, cut - 1) end
+    return false
+end
+
+local function EndTooltipPass()
+    descriptionSeen = false
+end
+
+-- Like tooltip:SetX(...), via C_TooltipInfo[getterName]; false if this client can't (caller falls back).
+-- The info keeps the filter, so Blizzard's rebuilds (TOOLTIP_DATA_UPDATE) drop the hint too.
+local function SetTooltipWithoutLockHint(spellID, getterName, ...)
+    if not (Compat.hasTooltipInfo and C_TooltipInfo[getterName]) then return false end
+    local desc = C_Spell and C_Spell.GetSpellDescription and C_Spell.GetSpellDescription(spellID)
+    tipSpellDescription = (type(desc) == "string" and not Compat.IsSecret(desc) and desc ~= "") and desc or nil
+    descriptionSeen = false
+    local info = CreateBaseTooltipInfo and CreateBaseTooltipInfo(getterName, ...)
+        or { getterName = getterName, getterArgs = { ... } }
+    info.linePreCall = DropLockHint
+    info.tooltipPostCall = EndTooltipPass
+    return GameTooltip:ProcessInfo(info) and true or false
+end
+
 local function Part_OnEnter(part)
     if drag then return end -- no tooltips while reordering
     local row = part.row
@@ -108,9 +147,13 @@ local function Part_OnEnter(part)
         GameTooltip:SetOwner(part, "ANCHOR_RIGHT")
     end
     if row.isEquipped then
-        GameTooltip:SetSpellByID(CLEAR_SPELL_ID)
+        if not SetTooltipWithoutLockHint(CLEAR_SPELL_ID, "GetSpellByID", CLEAR_SPELL_ID) then
+            GameTooltip:SetSpellByID(CLEAR_SPELL_ID)
+        end
     elseif row.outfitID and Compat.hasOutfitTooltip then
-        GameTooltip:SetOutfit(row.outfitID)
+        if not SetTooltipWithoutLockHint(Compat.OUTFIT_SPELL_ID, "GetOutfit", row.outfitID) then
+            GameTooltip:SetOutfit(row.outfitID)
+        end
     else
         GameTooltip:SetText(row.Name:GetText() or "")
     end
