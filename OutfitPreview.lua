@@ -1,7 +1,7 @@
 -- BetterTransmog: outfit preview (the collapsible right side of the Outfits window)
--- Shows a saved outfit on your character without wearing it: while the preview is open, pointing at an
--- outfit in the list shows it here (it stays on the last one you pointed at). The arrow in the window's
--- title bar opens and closes the preview (remembered).
+-- Shows a saved outfit on your character without wearing it: while the preview is open, clicking an
+-- outfit in the list shows it here (clicking it again wears it: Outfits.lua). The tab on the list's
+-- right edge opens and closes the preview (remembered).
 --
 -- How: an outfit's appearances can only be read for the "viewed" outfit (the one Blizzard's transmog
 -- window is editing), so a preview calls C_TransmogOutfitInfo.ChangeViewedOutfit (not protected) and
@@ -10,8 +10,7 @@
 -- Taint: Blizzard's transmog window only listens to the VIEWED_TRANSMOG_OUTFIT_* events while it is
 -- shown, so we never preview while it is shown (it owns the viewed outfit then, with pending changes).
 -- When it opens, it views the active outfit again by itself, so we don't restore anything.
--- Nothing is built until the preview first opens. No OnUpdate; a hover waits one short timer so
--- sweeping the mouse over the list only loads the outfit it stops on.
+-- Nothing is built until the preview first opens. No OnUpdate, no timers.
 
 local _, ns = ...
 local Compat = ns.Compat
@@ -26,7 +25,6 @@ Preview.EQUIPPED = EQUIPPED
 
 local MODEL_SCENE_ID = 290    -- Blizzard's transmog character preview scene
 local BACKGROUND = "transmog-locationbg"
-local HOVER_DELAY = 0.06
 
 -- Inventory slots an outfit covers. Ranged (18) is left out: the model shows main/off hand.
 local SLOTS = { 1, 3, 15, 5, 4, 19, 9, 10, 6, 7, 8, 16, 17 }
@@ -35,7 +33,6 @@ local MAIN_HAND, OFF_HAND = 16, 17
 local area, scene, owner
 local previewID   -- outfit shown (EQUIPPED for your gear), nil = nothing yet
 local onChanged   -- called when previewID changes or the preview opens/closes
-local hoverToken = 0
 
 function Preview.IsSupported()
     return Compat.hasOutfitPreview
@@ -154,9 +151,16 @@ local function SetMessage(text)
     scene:SetShown(text == nil)
 end
 
-local function SetHeader(title, subtitle)
+-- hint: a third line telling how to wear what the preview shows (nil when you wear it already).
+local function SetHeader(title, subtitle, hint)
     area.Title:SetText(title or "")
     area.Subtitle:SetText(subtitle or "")
+    area.Hint:SetText(hint or "")
+    -- No subtitle: the hint moves up under the title.
+    local above = (subtitle and subtitle ~= "") and area.Subtitle or area.Title
+    area.Hint:ClearAllPoints()
+    area.Hint:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -4)
+    area.Hint:SetPoint("TOPRIGHT", above, "BOTTOMRIGHT", 0, -4)
 end
 
 local function SituationText(categories)
@@ -180,6 +184,8 @@ local function ReadLook(outfitID)
 end
 
 local WEARING = "|cff7fd17fWearing now|r"
+local HINT_WEAR = "Click it again in the list to wear it."
+local HINT_GEAR = "Click it again in the list to show your gear."
 
 local function Show(outfitID)
     if not (area and scene) then return end
@@ -187,20 +193,22 @@ local function Show(outfitID)
     if onChanged then onChanged() end
     local O = C_TransmogOutfitInfo
     if outfitID == nil then
-        SetHeader("Preview", nil)
-        SetMessage("Point at an outfit to see it here.")
+        SetHeader("Preview", nil, nil)
+        SetMessage("Click an outfit in the list to see it here.")
         return
     end
     if outfitID == EQUIPPED then
-        local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(Compat.CLEAR_OUTFIT_SPELL_ID)
-        SetHeader(name or "Show equipped gear",
-            O.IsEquippedGearOutfitDisplayed() and WEARING or "Your gear without an outfit")
+        local name = TRANSMOG_SHOW_EQUIPPED_GEAR
+            or C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(Compat.CLEAR_OUTFIT_SPELL_ID)
+        local wearing = O.IsEquippedGearOutfitDisplayed()
+        SetHeader(name or "Show equipped gear", wearing and WEARING or "Your gear without an outfit",
+            not wearing and HINT_GEAR or nil)
     else
         local info = O.GetOutfitInfo and O.GetOutfitInfo(outfitID)
         local wearing = O.GetActiveOutfitID() == outfitID and not O.IsEquippedGearOutfitDisplayed()
         local sub = SituationText(info and info.situationCategories)
         if wearing then sub = sub and (WEARING .. "  ·  " .. sub) or WEARING end
-        SetHeader(info and info.name or "", sub)
+        SetHeader(info and info.name or "", sub, not wearing and HINT_WEAR or nil)
     end
     local look, reason = ReadLook(outfitID)
     if not look then
@@ -258,7 +266,7 @@ local function CreateArea()
     local shade = area:CreateTexture(nil, "BORDER")
     shade:SetPoint("TOPLEFT")
     shade:SetPoint("TOPRIGHT")
-    shade:SetHeight(70)
+    shade:SetHeight(84)
     shade:SetColorTexture(1, 1, 1, 1)
     if shade.SetGradient and CreateColor then
         shade:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 0.75))
@@ -297,6 +305,12 @@ local function CreateArea()
     area.Subtitle:SetWordWrap(false)
     area.Subtitle:SetTextColor(0.82, 0.82, 0.82)
 
+    area.Hint = header:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    area.Hint:SetPoint("TOPLEFT", area.Subtitle, "BOTTOMLEFT", 0, -4)
+    area.Hint:SetPoint("TOPRIGHT", area.Subtitle, "BOTTOMRIGHT", 0, -4)
+    area.Hint:SetJustifyH("LEFT")
+    area.Hint:SetWordWrap(false)
+
     area.Message = header:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     area.Message:SetPoint("LEFT", 24, 0)
     area.Message:SetPoint("RIGHT", -24, 0)
@@ -322,7 +336,6 @@ local function CreateArea()
     end)
     area:SetScript("OnHide", function(a)
         a:UnregisterAllEvents()
-        hoverToken = hoverToken + 1 -- drop a pending hover
     end)
 end
 
@@ -364,15 +377,10 @@ function Preview.SetShown(shown)
     if onChanged then onChanged() end
 end
 
--- The mouse is on a row. Waits a moment so a sweep over the list loads only where it stops.
-function Preview.Hover(outfitID)
-    if not Preview.IsOpen() or outfitID == nil then return end
-    hoverToken = hoverToken + 1
-    if outfitID == previewID then return end
-    local token = hoverToken
-    C_Timer.After(HOVER_DELAY, function()
-        if token == hoverToken and Preview.IsOpen() then Show(outfitID) end
-    end)
+-- A row was clicked (EQUIPPED = your gear): show that outfit right away.
+function Preview.Select(outfitID)
+    if not Preview.IsOpen() or outfitID == nil or outfitID == previewID then return end
+    Show(outfitID)
 end
 
 -- A chat link for an outfit (EQUIPPED = your gear), or nil and a reason ("transmog", "unavailable",
@@ -389,9 +397,4 @@ function Preview.GetLink(outfitID)
     local ok, link = pcall(C_TransmogCollection.GetCustomSetHyperlinkFromItemTransmogInfoList, list)
     if ok and type(link) == "string" and link ~= "" then return link end
     return nil, "unavailable"
-end
-
--- The mouse left a row before its hover fired.
-function Preview.CancelHover()
-    hoverToken = hoverToken + 1
 end
