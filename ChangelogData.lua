@@ -6,6 +6,10 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
+		{ version = "v3.3.1", date = "2026-12-19", blocks = {
+			{ "h", "Fixed" },
+			{ "li", 1, "|cffffd100Outfit preview shows the right outfit the first time.|r Previewing an outfit whose pieces the game hadn't loaded yet could show a mix of it and the outfit you looked at before. Those pieces now appear as soon as they load." },
+		} },
 		{ version = "v3.3.0", date = "2026-12-19", blocks = {
 			{ "h", "Improved" },
 			{ "li", 1, "|cffffd100Icon to wear, name to preview.|r In the Outfits window, click an outfit's |cffffd100name|r to see it on your character, and click its |cffffd100icon|r to put it on, just like in Blizzard's transmog window. Pointing at an outfit no longer changes the preview." },

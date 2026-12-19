@@ -1,5 +1,11 @@
 # BetterTransmog
 
+## v3.3.1 (2026-12-19)
+
+### Fixed
+
+- **Outfit preview shows the right outfit the first time.** Previewing an outfit whose pieces the game hadn't loaded yet could show a mix of it and the outfit you looked at before. Those pieces now appear as soon as they load.
+
 ## v3.3.0 (2026-12-19)
 
 ### Improved
