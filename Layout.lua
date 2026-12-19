@@ -275,13 +275,16 @@ end
 -- Collapse / expand the outfit list
 ---------------------------------------------------------------------------
 
--- The button sits in the preview's top-left corner, right next to the outfit list (or the window's
--- left edge while the list is hidden), drawn like the window's close button: Blizzard's red
+-- The button sits at the top of the preview, drawn like the window's close button: Blizzard's red
 -- maximize/minimize button, like the Outfits window's preview button. Condense arrows while the list
--- is shown (click to hide it), expand arrows while it is hidden. Blizzard's checkboxes start at
--- (25, -25) in the preview, so the click area is inset a little. Where the RedButton atlases are
--- missing: the spellbook page arrows at the preview's left edge, vertically centered.
+-- is shown (click to hide it), expand arrows while it is hidden. List shown: flush against the
+-- outfit list's divider line (it ends ~1 px left of the preview). List hidden: the preview starts at
+-- the window's edge, under the window's round portrait (62 px at (-5, 7), its ring ~3 px wider), so
+-- the button moves just right of it. Blizzard's checkboxes start at (25, -25) in the preview, so the
+-- click area is inset a little. Where the RedButton atlases are missing: the spellbook page arrows
+-- at the preview's left edge, vertically centered.
 local RED_EXPAND, RED_CONDENSE = "RedButton-Expand", "RedButton-Condense"
+local RED_X_LIST, RED_X_NO_LIST, RED_Y = -1, 62, -3 -- from the preview's TOPLEFT
 local useRed -- set when the button is built
 
 local function HasAtlas(atlas)
@@ -295,6 +298,9 @@ local function UpdateCollapseButton()
         local atlas = collapsed and RED_EXPAND or RED_CONDENSE
         collapseButton:SetNormalAtlas(atlas)
         collapseButton:SetPushedAtlas(atlas .. "-Pressed")
+        collapseButton:ClearAllPoints()
+        collapseButton:SetPoint("TOPLEFT", collapseButton:GetParent(), "TOPLEFT",
+            collapsed and RED_X_NO_LIST or RED_X_LIST, RED_Y)
         return
     end
     -- Points the way the list will move: left to hide it, right to bring it back.
@@ -308,8 +314,7 @@ local function CreateCollapseButton(preview)
     useRed = HasAtlas(RED_EXPAND) and HasAtlas(RED_CONDENSE)
     collapseButton = CreateFrame("Button", nil, preview)
     if useRed then
-        collapseButton:SetSize(24, 24) -- = the close button
-        collapseButton:SetPoint("TOPLEFT", preview, "TOPLEFT", 5, -3)
+        collapseButton:SetSize(24, 24) -- = the close button; anchored by UpdateCollapseButton
         collapseButton:SetHitRectInsets(2, 2, 2, 2)
         collapseButton:SetHighlightAtlas("RedButton-Highlight", "ADD")
     else
