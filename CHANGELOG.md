@@ -1,5 +1,14 @@
 # BetterTransmog
 
+## Unreleased
+
+### Improved
+
+- **Click to preview, click again to wear.** In the Outfits window, click an outfit to see it on your character, then click it again to put it on. Pointing at an outfit no longer changes the preview. With the preview closed, one click still wears the outfit.
+- The Outfits window looks like the outfit list in Blizzard's transmog window: the same outfit cards, icons, dividers and **Show Currently Equipped Gear** row.
+- The Outfits window's scroll bar is slimmer and only shows up when your outfits don't all fit.
+- **Open and close the preview** with the tab on the right edge of the outfit list. The preview is now open the first time you use the Outfits window.
+
 ## v3.2.1 (2026-12-15)
 
 ### Fixed
