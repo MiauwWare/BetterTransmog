@@ -10,8 +10,9 @@
 -- Secure buttons make the window protected in combat: it closes when combat starts (the last moment it
 -- still can) and reopens after. It is also disabled while an encounter restriction is active.
 -- It never opens Blizzard's transmog window (that is what caused v2's taint errors).
--- The right side is a collapsible outfit preview (OutfitPreview.lua): the arrow in the title bar opens
--- it, the window grows to the right; while open, clicking a row shows that outfit.
+-- The right side is a collapsible outfit preview (OutfitPreview.lua), open by default: the tab on the
+-- list's right edge opens and closes it, the window grows to the right; while open, clicking a row
+-- shows that outfit.
 -- Nothing is built until the window first opens; it only listens to events while shown (plus the
 -- combat start/end events, once built).
 
@@ -631,14 +632,29 @@ local ARROW_FILE = {
     [false] = "Interface\\Buttons\\UI-SpellbookIcon-NextPage-",
 }
 
+-- The preview tab: a drawer handle on the list column's right edge, vertically centered. That edge is
+-- the window's right border while the preview is closed (the tab sticks out of it, arrow pointing out)
+-- and the seam between list and preview while it is open (arrow pointing back), so it never moves.
+local TAB_W, TAB_H = 16, 76
+local TAB_BORDER = { 0.85, 0.68, 0.25, 0.55 }
+local TAB_BORDER_HOVER = { 1, 0.82, 0, 1 }
+
+local function SetTabHighlight(tab, on)
+    local c = on and TAB_BORDER_HOVER or TAB_BORDER
+    for _, edge in ipairs(tab.Edges) do edge:SetColorTexture(c[1], c[2], c[3], c[4]) end
+    tab.Bg:SetColorTexture(on and 0.12 or 0.04, on and 0.10 or 0.04, on and 0.06 or 0.04, 0.95)
+    if on then tab.Arrow:SetVertexColor(1, 1, 1) else tab.Arrow:SetVertexColor(1, 0.82, 0) end
+end
+
 local function UpdatePreviewToggle()
-    local toggle = frame.PreviewToggle
-    if not toggle then return end
+    local tab = frame.PreviewToggle
+    if not tab then return end
+    -- Closed: points out (open it); open: points back at the list (close it).
     local open = Preview.IsOpen()
     if HasAtlas(ARROW_ATLAS[open]) then
-        toggle.Icon:SetAtlas(ARROW_ATLAS[open], false)
+        tab.Arrow:SetAtlas(ARROW_ATLAS[open], false)
     else
-        toggle.Icon:SetTexture(ARROW_FILE[open] .. "Up")
+        tab.Arrow:SetTexture(ARROW_FILE[open] .. "Up")
     end
 end
 
@@ -650,28 +666,62 @@ local function SetPreviewOpen(open)
     UpdatePreviewToggle()
 end
 
+local function PreviewTab_OnEnter(tab)
+    SetTabHighlight(tab, true)
+    GameTooltip:SetOwner(tab, "ANCHOR_RIGHT")
+    GameTooltip:SetText(Preview.IsOpen() and "Hide preview" or "Show preview")
+    GameTooltip:AddLine("See an outfit on your character before you wear it: click it in the list to preview it, click it again to wear it.", 1, 1, 1, true)
+    GameTooltip:Show()
+end
+
+local function PreviewTab_OnLeave(tab)
+    SetTabHighlight(tab, false)
+    GameTooltip_Hide()
+end
+
 local function CreatePreviewToggle()
-    local toggle = CreateFrame("Button", nil, frame)
-    toggle:SetSize(22, 22)
-    toggle:SetPoint("TOPRIGHT", -26, -1)
-    toggle:SetFrameLevel(frame:GetFrameLevel() + 520) -- above the panel's title container
-    toggle.Icon = toggle:CreateTexture(nil, "ARTWORK")
-    toggle.Icon:SetSize(14, 14)
-    toggle.Icon:SetPoint("CENTER")
-    toggle.Icon:SetVertexColor(0.9, 0.9, 0.9)
-    toggle:SetScript("OnClick", function() SetPreviewOpen(not Preview.IsOpen()) end)
-    toggle:SetScript("OnEnter", function(self)
-        self.Icon:SetVertexColor(1, 1, 1)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(Preview.IsOpen() and "Hide preview" or "Show preview")
-        GameTooltip:AddLine("See your outfits on your character without wearing them: point at an outfit in the list.", 1, 1, 1, true)
-        GameTooltip:Show()
+    local tab = CreateFrame("Button", nil, frame)
+    tab:SetSize(TAB_W, TAB_H)
+    tab:SetPoint("CENTER", frame, "LEFT", LIST_W, 0)
+    tab:SetFrameLevel(frame:GetFrameLevel() + 30) -- above the preview's model, which eats clicks
+
+    tab.Bg = tab:CreateTexture(nil, "BACKGROUND")
+    tab.Bg:SetAllPoints()
+    tab.Edges = {}
+    local function Edge(p1, p2, w, h)
+        local t = tab:CreateTexture(nil, "BORDER")
+        t:SetPoint(p1)
+        t:SetPoint(p2)
+        if w then t:SetWidth(w) else t:SetHeight(h) end
+        tab.Edges[#tab.Edges + 1] = t
+    end
+    Edge("TOPLEFT", "TOPRIGHT", nil, 1)
+    Edge("BOTTOMLEFT", "BOTTOMRIGHT", nil, 1)
+    Edge("TOPLEFT", "BOTTOMLEFT", 1, nil)
+    Edge("TOPRIGHT", "BOTTOMRIGHT", 1, nil)
+
+    -- Grip dots above and below the arrow: reads as a handle you can pull.
+    for _, y in ipairs({ 22, -22 }) do
+        for i = -1, 1 do
+            local dot = tab:CreateTexture(nil, "ARTWORK")
+            dot:SetSize(2, 2)
+            dot:SetPoint("CENTER", 0, y + i * 5)
+            dot:SetColorTexture(1, 0.82, 0, 0.45)
+        end
+    end
+
+    tab.Arrow = tab:CreateTexture(nil, "ARTWORK")
+    tab.Arrow:SetSize(12, 12)
+    tab.Arrow:SetPoint("CENTER")
+
+    tab:SetScript("OnClick", function(self)
+        SetPreviewOpen(not Preview.IsOpen())
+        if self:IsMouseOver() then PreviewTab_OnEnter(self) end -- new tooltip title
     end)
-    toggle:SetScript("OnLeave", function(self)
-        self.Icon:SetVertexColor(0.9, 0.9, 0.9)
-        GameTooltip_Hide()
-    end)
-    frame.PreviewToggle = toggle
+    tab:SetScript("OnEnter", PreviewTab_OnEnter)
+    tab:SetScript("OnLeave", PreviewTab_OnLeave)
+    frame.PreviewToggle = tab
+    SetTabHighlight(tab, false)
     UpdatePreviewToggle()
 end
 
@@ -897,7 +947,8 @@ function ns.ShowOutfits()
     if created then CreateWindow() end
     frame:Show()
     frame:Raise()
-    if created and ns.db.outfitsWindow.preview and Preview.IsSupported() then SetPreviewOpen(true) end
+    -- The preview starts open (nil = never toggled); only closing it with the tab saves false.
+    if created and ns.db.outfitsWindow.preview ~= false and Preview.IsSupported() then SetPreviewOpen(true) end
 end
 
 function ns.ToggleOutfits()
