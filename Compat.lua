@@ -55,6 +55,10 @@ Compat.OUTFIT_SPELL_ID = outfitConsts and outfitConsts.EQUIP_TRANSMOG_OUTFIT_MAN
 -- The "show equipped gear" spell (the Outfits window's top row).
 Compat.CLEAR_OUTFIT_SPELL_ID = outfitConsts and outfitConsts.CLEAR_TRANSMOG_OUTFIT_MANUAL_SPELL_ID or 1247917
 Compat.hasOutfitTooltip = GameTooltip and GameTooltip.SetOutfit ~= nil
+-- Is an action slot filled (Outfits.lua borrows an empty one to lock outfits).
+Compat.HasAction = (C_ActionBar and C_ActionBar.HasAction) or HasAction
+-- Building a tooltip from C_TooltipInfo data with a per-line filter (Outfits.lua drops the lock hint).
+Compat.hasTooltipInfo = type(C_TooltipInfo) == "table" and GameTooltip ~= nil and GameTooltip.ProcessInfo ~= nil
 
 -- Outfit preview (OutfitPreview.lua): reads a saved outfit through the "viewed" outfit and dresses a
 -- model with it.
