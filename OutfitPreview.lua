@@ -266,13 +266,6 @@ local function CreateArea()
         shade:SetColorTexture(0, 0, 0, 0.35)
     end
 
-    -- Hairline between the list and the preview.
-    local edge = area:CreateTexture(nil, "BORDER")
-    edge:SetPoint("TOPLEFT")
-    edge:SetPoint("BOTTOMLEFT")
-    edge:SetWidth(1)
-    edge:SetColorTexture(1, 1, 1, 0.08)
-
     local ok, s = pcall(CreateFrame, "ModelScene", nil, area, "PanningModelSceneMixinTemplate")
     scene = ok and s or nil
     if scene then
