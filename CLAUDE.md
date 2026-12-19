@@ -30,8 +30,8 @@ Author / credit: **Miauwware (pookie)** — "Made with love by Miauwware (pookie
    out of the list to put it on action bars, "show equipped gear" row, active/locked/cooldown shown.
    **Preview** as its collapsible right side: eye button in the title bar next to the close button
    (**open by default**, closing it is remembered). No hover preview.
-   Shift-click a row: link the outfit in chat. No lock toggle: the secure "outfit"
-   action has none and the lock API is protected. Closes at combat start, reopens after; disabled during encounter restrictions.
+   Shift-click a row: link the outfit in chat. **Right-click the icon: toggle the lock** (like an
+   outfit on the action bars, see Taint). Closes at combat start, reopens after; disabled during encounter restrictions.
 6. Minimap button (left: Outfits, right: settings, Shift: what's new, drag: move) + Addon Compartment entry.
 7. **All settings are findable via the Options search box.**
 8. Works **together with BetterWardrobe** (no overlapping buttons, its tabs reflow too), Plumber and BlizzMove.
@@ -72,6 +72,19 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
   linking: on the secure icon `shift-type1` = `ATTRIBUTE_NOOP` and a `PostClick` script builds the link
   (never `OnClick`); the name card links from its own `OnClick`. Opening/closing the preview resizes
   the window (moves the secure rows), so it is refused in combat.
+- Outfits window lock: `ChangeDisplayedOutfit(…, toggleLock)` is protected and the secure "outfit" action
+  (and `/outfit`; both call `ChangeToOutfit`) has no lock. Action bars lock through the game:
+  `UseAction(slot, nil, "RightButton")` on an outfit action. So the icon's `type2` is Blizzard's secure
+  `action` type with `action2` = a slot holding that outfit (the icon has no ID, so `CalculateAction`
+  reads `action2`; `action` stays the outfit action's `toggle`/`clear`). `PreClick` (out of combat)
+  finds the outfit on the bars (`GetActionInfo` / `C_ActionBar.IsEquippedGearOutfitAction`), else
+  borrows the highest empty slot (never 121–144: override/possess/temp bars) with `PickupOutfit` +
+  `PlaceAction` + `ClearCursor`, checks it took, and sets the attributes; `PostClick` empties a
+  borrowed slot (`PickupAction` + `ClearCursor`) and resets `type2` to `ATTRIBUTE_NOOP`. Nothing is
+  drawn between the two, so the bars never show it. Lock changes fire `TRANSMOG_DISPLAYED_OUTFIT_CHANGED`.
+  Tooltips: the icon shows Blizzard's tooltip (its "Right Click to toggle lock" is true there); the
+  name card's is built with `GameTooltip:ProcessInfo` and a `linePreCall` that cuts the outfit spell's
+  description after its first paragraph (the lock part, spells 1247613/1247917), plus our hint.
 - Outfits window reordering: `OnDragStart`/`OnDragStop` on both parts of a row; the list is sorted before rows are
   filled (rows keep fixed anchors, only their contents/attributes change); the drag ghost and insertion
   line are non-secure frames nothing secure anchors to. Leaving the list column mid-drag calls

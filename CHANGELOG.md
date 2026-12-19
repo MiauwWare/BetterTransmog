@@ -9,6 +9,10 @@
 - The Outfits window's scroll bar is slimmer and only shows up when your outfits don't all fit.
 - **Open and close the preview** with the eye button next to the close button. The preview is now open the first time you use the Outfits window, and clicking an outfit's name opens it too.
 
+### Fixed
+
+- **Lock outfits from the Outfits window**: right-click an outfit's icon to lock or unlock its appearance, so Situations won't replace it, just like on your action bars. Works anywhere, no transmogrifier needed. Reported by BlueDragon515, thank you!
+
 ## v3.2.1 (2026-12-15)
 
 ### Fixed
