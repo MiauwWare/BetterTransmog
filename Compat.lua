@@ -132,6 +132,7 @@ function Compat.CreatePanelFrame(name, title)
     if modern then
         local close = CreateFrame("Button", nil, f, "UIPanelCloseButtonDefaultAnchors")
         close:SetScript("OnClick", function() f:Hide() end)
+        f.CloseButton = close -- (the classic template has its own f.CloseButton)
         f.insetTop, f.insetSide, f.insetBottom = 22, 4, 3
     else
         f.insetTop, f.insetSide, f.insetBottom = 24, 6, 5
