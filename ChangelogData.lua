@@ -11,6 +11,7 @@ function ns.GetChangelogData()
 			{ "li", 1, "|cffffd100Icon to wear, name to preview.|r In the Outfits window, click an outfit's |cffffd100name|r to see it on your character, and click its |cffffd100icon|r to put it on, just like in Blizzard's transmog window. Pointing at an outfit no longer changes the preview." },
 			{ "li", 1, "The Outfits window looks like the outfit list in Blizzard's transmog window: the same outfit cards, icons, dividers and |cffffd100Show Currently Equipped Gear|r row." },
 			{ "li", 1, "The Outfits window's scroll bar is slimmer and only shows up when your outfits don't all fit." },
+			{ "li", 1, "|cffffd100Hide and show the outfit list|r in the transmog window with the red button in the top-left corner of the character preview, styled like the close button." },
 			{ "li", 1, "|cffffd100Open and close the preview|r with the expand/collapse button next to the close button. The preview is now open the first time you use the Outfits window, and clicking an outfit's name opens it too." },
 		} },
 		{ version = "v3.2.1", date = "2026-12-15", blocks = {
