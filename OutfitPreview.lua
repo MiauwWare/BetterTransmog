@@ -134,6 +134,8 @@ end
 
 -- The look still waiting for item data (see Dress), re-applied on TRANSMOG_COLLECTION_ITEM_UPDATE.
 local pendingLook
+-- The look last read for previewID (compared when the viewed outfit's slots refresh).
+local dressedLook
 
 -- SetItemTransmogInfo refuses an appearance whose item isn't in the client's cache yet: it returns
 -- Enum.ItemTryOnReason.DataPending, starts loading it and leaves the slot as it was (i.e. showing the
@@ -158,6 +160,16 @@ local function Dress(look)
         end
     end
     pendingLook = waiting and look or nil
+end
+
+local function SameLook(a, b)
+    if not (a and b) then return false end
+    for _, invSlot in ipairs(SLOTS) do
+        local x, y = a[invSlot], b[invSlot]
+        if (x == nil) ~= (y == nil) then return false end
+        if x and not (x.noSlot == y.noSlot and x.info:IsEqual(y.info)) then return false end
+    end
+    return true
 end
 
 local function SetMessage(text)
@@ -205,7 +217,7 @@ local HINT_GEAR = "Click its icon in the list to show your gear."
 local function Show(outfitID)
     if not (area and scene) then return end
     previewID = outfitID
-    pendingLook = nil -- a look still loading for the previous outfit must not come back
+    pendingLook, dressedLook = nil, nil -- a look still loading for the previous outfit must not come back
     if onChanged then onChanged() end
     local O = C_TransmogOutfitInfo
     if outfitID == nil then
@@ -233,6 +245,7 @@ local function Show(outfitID)
         return
     end
     SetMessage(nil)
+    dressedLook = look
     Dress(look)
 end
 
@@ -244,11 +257,42 @@ local function Reread()
     if Preview.IsOpen() then Show(previewID) end
 end
 
+-- ChangeViewedOutfit switches the viewed outfit at once, but the client may fill in that outfit's
+-- slots later (from the server, the first time an outfit is viewed this session): until then
+-- GetViewedOutfitSlotInfo still answers with the previously viewed outfit's appearances for those
+-- slots. Each arrival fires VIEWED_TRANSMOG_OUTFIT_SLOT_REFRESH; Blizzard's transmog window re-reads
+-- its slots on it, and so do we (coalesced to once per frame, reading only: no ChangeViewedOutfit).
+local refreshQueued = false
+
+local function RefreshFromViewed()
+    refreshQueued = false
+    if not Preview.IsOpen() or previewID == nil or previewID == EQUIPPED then return end
+    if TransmogWindowShown() then return end -- it owns the viewed outfit
+    if C_TransmogOutfitInfo.GetCurrentlyViewedOutfitID() ~= previewID then return end
+    local look = BuildLook(previewID)
+    if SameLook(look, dressedLook) then return end
+    dressedLook = look
+    Dress(look)
+end
+
+local VIEWED_EVENTS = {
+    VIEWED_TRANSMOG_OUTFIT_CHANGED = true,
+    VIEWED_TRANSMOG_OUTFIT_SLOT_REFRESH = true,
+    VIEWED_TRANSMOG_OUTFIT_SECONDARY_SLOTS_CHANGED = true,
+}
+
 local function OnEvent(_, event, arg)
     if event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
         -- The transmog window closed: it no longer owns the viewed outfit. Look once it is hidden.
         local types = Enum.PlayerInteractionType
         if types and arg == types.Transmogrifier then C_Timer.After(0, Reread) end
+        return
+    end
+    if VIEWED_EVENTS[event] then
+        if not refreshQueued then
+            refreshQueued = true
+            C_Timer.After(0, RefreshFromViewed)
+        end
         return
     end
     if event == "TRANSMOG_COLLECTION_ITEM_UPDATE" then
@@ -351,6 +395,7 @@ local function CreateArea()
         a:RegisterUnitEvent("UNIT_MODEL_CHANGED", "player")
         a:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
         a:RegisterEvent("TRANSMOG_COLLECTION_ITEM_UPDATE")
+        for event in pairs(VIEWED_EVENTS) do pcall(a.RegisterEvent, a, event) end
         scene:TransitionToModelSceneID(MODEL_SCENE_ID, CAMERA_TRANSITION_TYPE_IMMEDIATE,
             CAMERA_MODIFICATION_TYPE_DISCARD, true)
         LoadCharacter()
@@ -358,7 +403,7 @@ local function CreateArea()
     end)
     area:SetScript("OnHide", function(a)
         a:UnregisterAllEvents()
-        pendingLook = nil -- OnShow reads and dresses again
+        pendingLook, dressedLook = nil, nil -- OnShow reads and dresses again
     end)
 end
 
