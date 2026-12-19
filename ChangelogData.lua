@@ -8,10 +8,10 @@ function ns.GetChangelogData()
 	return {
 		{ version = "Unreleased", date = nil, blocks = {
 			{ "h", "Improved" },
-			{ "li", 1, "|cffffd100Click to preview, click again to wear.|r In the Outfits window, click an outfit to see it on your character, then click it again to put it on. Pointing at an outfit no longer changes the preview. With the preview closed, one click still wears the outfit." },
+			{ "li", 1, "|cffffd100Icon to wear, name to preview.|r In the Outfits window, click an outfit's |cffffd100name|r to see it on your character, and click its |cffffd100icon|r to put it on, just like in Blizzard's transmog window. Pointing at an outfit no longer changes the preview." },
 			{ "li", 1, "The Outfits window looks like the outfit list in Blizzard's transmog window: the same outfit cards, icons, dividers and |cffffd100Show Currently Equipped Gear|r row." },
 			{ "li", 1, "The Outfits window's scroll bar is slimmer and only shows up when your outfits don't all fit." },
-			{ "li", 1, "|cffffd100Open and close the preview|r with the tab on the right edge of the outfit list. The preview is now open the first time you use the Outfits window." },
+			{ "li", 1, "|cffffd100Open and close the preview|r with the eye button next to the close button. The preview is now open the first time you use the Outfits window, and clicking an outfit's name opens it too." },
 		} },
 		{ version = "v3.2.1", date = "2026-12-15", blocks = {
 			{ "h", "Fixed" },
