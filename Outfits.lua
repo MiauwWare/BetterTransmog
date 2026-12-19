@@ -1,6 +1,7 @@
 -- BetterTransmog: Outfits window
 -- A small window, usable anywhere, to switch between your saved transmog outfits (no transmogrifier
--- needed): left-click = wear (again = take it off), drag = reorder the list (the order is saved per
+-- needed). Like Blizzard's list, each outfit has two parts: its icon wears it (again = take it off), its
+-- name selects it and shows it in the preview. Drag = reorder the list (the order is saved per
 -- character), drag out of the list = put it on an action bar.
 --
 -- Changing the displayed outfit is protected (ChangeDisplayedOutfit / ChangeToOutfit cast the outfit
@@ -9,8 +10,9 @@
 -- Secure buttons make the window protected in combat: it closes when combat starts (the last moment it
 -- still can) and reopens after. It is also disabled while an encounter restriction is active.
 -- It never opens Blizzard's transmog window (that is what caused v2's taint errors).
--- The right side is a collapsible outfit preview (OutfitPreview.lua): the arrow in the title bar opens
--- it, the window grows to the right; while open, pointing at a row shows that outfit.
+-- The right side is a collapsible outfit preview (OutfitPreview.lua), open by default: the eye button
+-- in the title bar opens and closes it, the window grows to the right. Clicking a name while it is
+-- closed opens it.
 -- Nothing is built until the window first opens; it only listens to events while shown (plus the
 -- combat start/end events, once built).
 
@@ -18,10 +20,22 @@ local _, ns = ...
 local Compat = ns.Compat
 local Preview = ns.OutfitPreview
 
-local LIST_W = 290             -- the list column (= the whole window while the preview is closed)
-local MIN_H, MAX_H, DEFAULT_H = 240, 900, 460
-local ROW_H = 44
-local ICON = 32
+local LIST_W = 300             -- the list column (= the whole window while the preview is closed)
+local MIN_H, MAX_H, DEFAULT_H = 260, 900, 480
+-- Rows are drawn like Blizzard's TransmogOutfitEntryTemplate: a 36 px icon in a 45 px spell frame,
+-- then a 43 px "card" with the name. Its list has 2 px between rows.
+local ROW_H = 45
+local ROW_GAP = 2
+local ROW_PITCH = ROW_H + ROW_GAP
+local LIST_PAD = 6             -- above the first row
+local ICON = 36
+local ICON_BOX = 45
+local ICON_X = 2               -- the icon box's left edge inside a row
+local CARD_X = ICON_X + ICON_BOX + 3
+local TEXT_X = CARD_X + 12
+-- List area inside the window: left edge, and right edge (room for the scroll bar).
+local LIST_LEFT, LIST_RIGHT = 10, LIST_W - 24
+local BOTTOM_H = 36            -- status line under the list
 
 local CLEAR_SPELL_ID = Compat.CLEAR_OUTFIT_SPELL_ID
 
@@ -35,7 +49,8 @@ local equippedRow
 local reopenAfterCombat = false
 local order = {}               -- outfitIDs in the order the rows show them
 local drag                     -- { outfitID, slot } while a row is dragged to reorder
-local StartReorder, StopReorder
+local StartReorder, StopReorder, SetPreviewOpen
+local NOOP = ATTRIBUTE_NOOP or "" -- Blizzard's "do nothing" attribute value
 
 ---------------------------------------------------------------------------
 -- Rows
@@ -46,65 +61,11 @@ local function RowPreviewID(row)
     return row.outfitID
 end
 
--- Outfit rows: dragging reorders them; leaving the list picks the outfit up for the action bars.
--- "Show equipped gear" isn't part of the list: dragging it picks it up right away.
-local function Row_OnDragStart(row)
-    if InCombatLockdown() then return end
-    if row.isEquipped then
-        C_TransmogOutfitInfo.PickupOutfit(0) -- 0 = the "show equipped gear" entry
-    elseif row.outfitID then
-        StartReorder(row)
-    end
-end
-
-local function Row_OnDragStop()
-    StopReorder(true)
-end
-
 local function CanLink()
     return Preview.IsSupported() and Compat.CanLinkOutfits()
 end
 
-local function Row_OnEnter(row)
-    if drag then return end -- no tooltips or preview while reordering
-    -- With the preview open the tooltip goes on the list's left, so it doesn't cover the preview.
-    if Preview.IsOpen() then
-        GameTooltip:SetOwner(row, "ANCHOR_NONE")
-        GameTooltip:SetPoint("RIGHT", row, "LEFT", -14, 0)
-    else
-        GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-    end
-    if row.isEquipped then
-        GameTooltip:SetSpellByID(CLEAR_SPELL_ID)
-    elseif row.outfitID and Compat.hasOutfitTooltip then
-        GameTooltip:SetOutfit(row.outfitID)
-    else
-        GameTooltip:SetText(row.Name:GetText() or "")
-    end
-    GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("|cffffd200Left-click|r  wear", 1, 1, 1)
-    if row.isEquipped then
-        GameTooltip:AddLine("|cffffd200Drag|r  put on an action bar", 1, 1, 1)
-    else
-        GameTooltip:AddLine("|cffffd200Drag|r  reorder", 1, 1, 1)
-        GameTooltip:AddLine("|cffffd200Drag out of the list|r  put on an action bar", 1, 1, 1)
-    end
-    if CanLink() then
-        GameTooltip:AddLine("|cffffd200Shift-click|r  link in chat", 1, 1, 1)
-    end
-    GameTooltip:Show()
-    Preview.Hover(RowPreviewID(row))
-end
-
-local function Row_OnLeave()
-    GameTooltip_Hide()
-    Preview.CancelHover()
-end
-
--- Shift-click links the outfit in chat. The rows' "shift-type1" is Blizzard's no-op value, so the
--- secure click does nothing then; PostClick (not OnClick) runs after it, as our own code.
-local function Row_PostClick(row, button)
-    if button ~= "LeftButton" or not IsShiftKeyDown() then return end
+local function LinkRow(row)
     local link, reason = Preview.GetLink(RowPreviewID(row))
     if link then
         ns.InsertChatLink(link)
@@ -115,93 +76,244 @@ local function Row_PostClick(row, button)
     end
 end
 
--- Rows are secure action buttons: the click runs Blizzard's SECURE_ACTIONS.outfit, never our code.
--- Never SetScript("OnClick") on them (that would replace the secure handler). Only touch their
--- attributes, size, anchors and visibility out of combat.
-local function CreateRow(parent)
-    local row = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
+-- Each row is two buttons, like Blizzard's outfit entry (OutfitIcon + OutfitButton):
+--   row.Action  the icon: a SecureActionButton with Blizzard's "outfit" action. Click = wear.
+--   row.Select  the card with the name: a plain button (our code). Click = select and preview.
+-- The row itself is a plain frame holding the data (outfitID, isEquipped) and pointers to the art.
+-- Both parts: drag = reorder (leaving the list picks the outfit up for the action bars); "show
+-- equipped gear" isn't part of the list, dragging it picks it up right away.
+local function Part_OnDragStart(part)
+    if InCombatLockdown() then return end
+    local row = part.row
+    if row.isEquipped then
+        C_TransmogOutfitInfo.PickupOutfit(0) -- 0 = the "show equipped gear" entry
+    elseif row.outfitID then
+        StartReorder(row)
+    end
+end
+
+local function Part_OnDragStop()
+    StopReorder(true)
+end
+
+local function Part_OnEnter(part)
+    if drag then return end -- no tooltips while reordering
+    local row = part.row
+    local onIcon = part == row.Action
+    -- With the preview open the tooltip goes on the list's left, so it doesn't cover the preview.
+    if Preview.IsOpen() then
+        GameTooltip:SetOwner(part, "ANCHOR_NONE")
+        GameTooltip:SetPoint("RIGHT", row, "LEFT", -14, 0)
+    else
+        GameTooltip:SetOwner(part, "ANCHOR_RIGHT")
+    end
+    if row.isEquipped then
+        GameTooltip:SetSpellByID(CLEAR_SPELL_ID)
+    elseif row.outfitID and Compat.hasOutfitTooltip then
+        GameTooltip:SetOutfit(row.outfitID)
+    else
+        GameTooltip:SetText(row.Name:GetText() or "")
+    end
+    GameTooltip:AddLine(" ")
+    local wear = row.isEquipped and "show your equipped gear" or "wear"
+    if onIcon then
+        GameTooltip:AddLine("|cffffd200Click|r  " .. wear, 1, 1, 1)
+        if Preview.IsSupported() then GameTooltip:AddLine("|cffffd200Click the name|r  preview", 1, 1, 1) end
+    else
+        GameTooltip:AddLine("|cffffd200Click|r  preview", 1, 1, 1)
+        GameTooltip:AddLine("|cffffd200Click the icon|r  " .. wear, 1, 1, 1)
+    end
+    if row.isEquipped then
+        GameTooltip:AddLine("|cffffd200Drag|r  put on an action bar", 1, 1, 1)
+    else
+        GameTooltip:AddLine("|cffffd200Drag|r  reorder", 1, 1, 1)
+        GameTooltip:AddLine("|cffffd200Drag out of the list|r  put on an action bar", 1, 1, 1)
+    end
+    if CanLink() then
+        GameTooltip:AddLine("|cffffd200Shift-click|r  link in chat", 1, 1, 1)
+    end
+    GameTooltip:Show()
+end
+
+local function Part_OnLeave()
+    GameTooltip_Hide()
+end
+
+-- The icon: PostClick (never OnClick: that would replace the secure handler) runs after the secure
+-- click, as our own code. Shift-click links: "shift-type1" is Blizzard's no-op, so nothing was worn.
+local function Action_PostClick(action, button)
+    if button == "LeftButton" and IsShiftKeyDown() then LinkRow(action.row) end
+end
+
+-- The card: select the outfit and show it in the preview (opening the preview if it is closed).
+local function Select_OnClick(card, button)
+    if button ~= "LeftButton" then return end
+    local row = card.row
+    if IsShiftKeyDown() then
+        LinkRow(row)
+        return
+    end
+    local id = RowPreviewID(row)
+    if id == nil or not Preview.IsSupported() then return end
+    if Preview.IsOpen() then
+        Preview.Select(id)
+    else
+        SetPreviewOpen(true, id)
+    end
+end
+
+local function HasAtlas(atlas)
+    return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) ~= nil
+end
+
+-- Blizzard's atlas where the client has it, else a flat color.
+local function SetAtlasOr(texture, atlas, useAtlasSize, r, g, b, a)
+    if HasAtlas(atlas) then
+        texture:SetAtlas(atlas, useAtlasSize)
+        return true
+    end
+    texture:SetColorTexture(r or 0, g or 0, b or 0, a or 0)
+    return false
+end
+
+local function AtlasHeight(atlas, fallback)
+    local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
+    return info and info.height and info.height > 0 and info.height or fallback
+end
+
+-- Blizzard's spell frame around an icon centered x px from owner's left edge (rows and drag ghost).
+local function CreateIconArt(owner, x)
+    owner.Icon = owner:CreateTexture(nil, "BACKGROUND")
+    owner.Icon:SetSize(ICON, ICON)
+    owner.Icon:SetPoint("CENTER", owner, "LEFT", x, 0)
+    owner.Border = owner:CreateTexture(nil, "BACKGROUND", nil, 1)
+    if not SetAtlasOr(owner.Border, "transmog-outfit-spellframe", true) then
+        owner.Border:SetSize(ICON_BOX, ICON_BOX)
+    end
+    owner.Border:SetPoint("CENTER", owner.Icon)
+end
+
+-- The card behind the name, from x px to owner's right edge, inset px from top and bottom.
+local function CreateCardArt(owner, x, inset)
+    owner.Card = owner:CreateTexture(nil, "BORDER")
+    SetAtlasOr(owner.Card, "transmog-outfit-card", false, 0, 0, 0, 0.45)
+    owner.Card:SetPoint("TOPLEFT", owner, "TOPLEFT", x, -inset)
+    owner.Card:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", 0, inset)
+end
+
+-- Name, and the situations line under it when there is one (centered alone otherwise).
+local function SetRowText(row, name, info)
+    row.Name:SetText(name or "")
+    row.Info:SetText(info or "")
+    local hasInfo = info ~= nil and info ~= ""
+    local card = row.Select
+    row.Name:ClearAllPoints()
+    row.Name:SetPoint("LEFT", card, "LEFT", row.textX, hasInfo and 7 or 0)
+    row.Name:SetPoint("RIGHT", card, "RIGHT", -10, hasInfo and 7 or 0)
+    row.Info:SetShown(hasInfo)
+end
+
+local function CreatePart(row, template)
+    local part = CreateFrame("Button", nil, row, template)
+    part.row = row
+    part:RegisterForClicks("LeftButtonUp")
+    part:RegisterForDrag("LeftButton")
+    part:SetScript("OnDragStart", Part_OnDragStart)
+    part:SetScript("OnDragStop", Part_OnDragStop)
+    part:SetScript("OnEnter", Part_OnEnter)
+    part:SetScript("OnLeave", Part_OnLeave)
+    return part
+end
+
+-- The icon button is secure: the click runs Blizzard's SECURE_ACTIONS.outfit, never our code. Only touch
+-- its attributes, anchors and visibility (and the row's) out of combat.
+-- withCard: outfit rows have a card behind the name; "show equipped gear" is icon + label, like Blizzard's.
+local function CreateRow(parent, withCard)
+    local row = CreateFrame("Frame", nil, parent)
     row:SetHeight(ROW_H)
-    row:SetAttribute("useOnKeyDown", false)
-    row:SetAttribute("shift-type1", ATTRIBUTE_NOOP or "") -- shift-click links instead of wearing
-    row:RegisterForClicks("LeftButtonUp")
-    row:RegisterForDrag("LeftButton")
 
-    local hover = row:CreateTexture(nil, "HIGHLIGHT")
-    hover:SetAllPoints()
-    hover:SetColorTexture(1, 1, 1, 0.06)
+    local action = CreatePart(row, "SecureActionButtonTemplate")
+    action:SetSize(ICON_BOX, ICON_BOX)
+    action:SetPoint("LEFT", ICON_X, 0)
+    action:SetAttribute("useOnKeyDown", false)
+    action:SetAttribute("type1", "outfit")
+    action:SetAttribute("shift-type1", NOOP) -- shift-click links instead of wearing
+    action:SetScript("PostClick", Action_PostClick)
+    row.Action = action
 
-    row.Selected = row:CreateTexture(nil, "BACKGROUND")
-    row.Selected:SetAllPoints()
-    row.Selected:SetColorTexture(1, 0.82, 0, 0.10)
-    row.Selected:Hide()
+    CreateIconArt(action, ICON_BOX / 2)
+    row.Icon = action.Icon
+    local iconHighlight = action:CreateTexture(nil, "HIGHLIGHT")
+    if SetAtlasOr(iconHighlight, "transmog-outfit-spellframe", true, 1, 1, 1, 0.15) then
+        iconHighlight:SetBlendMode("ADD")
+    else
+        iconHighlight:SetSize(ICON, ICON)
+    end
+    iconHighlight:SetPoint("CENTER", row.Icon)
 
-    -- The outfit shown in the preview: soft blue wash with an accent bar on the left.
-    row.Previewed = row:CreateTexture(nil, "BACKGROUND", nil, 1)
-    row.Previewed:SetAllPoints()
-    row.Previewed:SetColorTexture(0.35, 0.7, 1, 0.08)
-    row.Previewed:Hide()
-    row.PreviewedBar = row:CreateTexture(nil, "ARTWORK")
-    row.PreviewedBar:SetColorTexture(0.45, 0.75, 1, 0.95)
-    row.PreviewedBar:SetWidth(2)
-    row.PreviewedBar:SetPoint("TOPLEFT", 0, -3)
-    row.PreviewedBar:SetPoint("BOTTOMLEFT", 0, 3)
-    row.PreviewedBar:Hide()
-
-    row.Icon = row:CreateTexture(nil, "ARTWORK")
-    row.Icon:SetSize(ICON, ICON)
-    row.Icon:SetPoint("LEFT", 8, 0)
-
-    row.Border = row:CreateTexture(nil, "OVERLAY")
-    row.Border:SetAtlas("transmog-outfit-spellframe", false)
-    row.Border:SetSize(ICON + 10, ICON + 10)
-    row.Border:SetPoint("CENTER", row.Icon)
-
-    row.Active = row:CreateTexture(nil, "OVERLAY", nil, 1)
-    row.Active:SetAtlas("transmog-outfit-spellframe-active", false)
-    row.Active:SetSize(ICON + 12, ICON + 12)
+    -- Worn: Blizzard's active spell frame.
+    row.Active = action:CreateTexture(nil, "OVERLAY")
+    if not SetAtlasOr(row.Active, "transmog-outfit-spellframe-active", true, 1, 0.82, 0, 0.25) then
+        row.Active:SetSize(ICON, ICON)
+    end
     row.Active:SetPoint("CENTER", row.Icon)
     row.Active:Hide()
 
-    row.Cooldown = CreateFrame("Cooldown", nil, row, "CooldownFrameTemplate")
+    row.Cooldown = CreateFrame("Cooldown", nil, action, "CooldownFrameTemplate")
     row.Cooldown:SetAllPoints(row.Icon)
     row.Cooldown:SetHideCountdownNumbers(true)
     if row.Cooldown.SetDrawBling then row.Cooldown:SetDrawBling(false) end
 
     -- Locked: Blizzard's own sparkle overlay where it exists, else a small lock icon.
-    local ok, overlay = pcall(CreateFrame, "Frame", nil, row, "AutoCastOverlayTemplate")
+    local ok, overlay = pcall(CreateFrame, "Frame", nil, action, "AutoCastOverlayTemplate")
     if ok and overlay and overlay.ShowAutoCastEnabled then
-        overlay:SetSize(ICON + 4, ICON + 4)
+        overlay:SetSize(ICON, ICON)
         overlay:SetPoint("CENTER", row.Icon)
         overlay:SetFrameLevel(row.Cooldown:GetFrameLevel() + 1)
         overlay:Hide()
         row.LockOverlay = overlay
     else
-        row.LockIcon = row:CreateTexture(nil, "OVERLAY", nil, 2)
+        row.LockIcon = action:CreateTexture(nil, "OVERLAY", nil, 2)
         row.LockIcon:SetTexture("Interface\\PetBattles\\PetBattle-LockIcon")
         row.LockIcon:SetSize(14, 14)
         row.LockIcon:SetPoint("BOTTOMRIGHT", row.Icon, "BOTTOMRIGHT", 3, -3)
         row.LockIcon:Hide()
     end
 
-    -- The icon is centered vertically, so its top is (ROW_H - ICON) / 2 below the row's top.
-    local textTop = -((ROW_H - ICON) / 2 + 1)
-    row.Name = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    row.Name:SetPoint("TOPLEFT", row.Icon, "TOPRIGHT", 10, -1)
-    row.Name:SetPoint("TOPRIGHT", row, "TOPRIGHT", -6, textTop)
+    local card = CreatePart(row, nil)
+    card:SetPoint("TOPLEFT", row, "TOPLEFT", CARD_X, -1)
+    card:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 1)
+    card:SetScript("OnClick", Select_OnClick)
+    row.Select = card
+
+    if withCard then CreateCardArt(card, 0, 0) end
+    -- Hover: the card lights up (also the equipped gear label: it is clickable too).
+    local cardHighlight = card:CreateTexture(nil, "HIGHLIGHT")
+    if SetAtlasOr(cardHighlight, "transmog-outfit-card", false, 1, 1, 1, 0.06) then
+        cardHighlight:SetBlendMode("ADD")
+        if not withCard then cardHighlight:SetAlpha(0.5) end
+    end
+    cardHighlight:SetAllPoints()
+
+    -- Selected (the outfit the preview shows): Blizzard's gold card.
+    row.Selected = card:CreateTexture(nil, "ARTWORK")
+    SetAtlasOr(row.Selected, "transmog-outfit-card-selected", false, 1, 0.82, 0, 0.14)
+    row.Selected:SetAllPoints()
+    row.Selected:Hide()
+
+    row.textX = withCard and (TEXT_X - CARD_X) or 6
+    row.Name = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     row.Name:SetJustifyH("LEFT")
     row.Name:SetWordWrap(false)
 
-    row.Info = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    row.Info = card:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     row.Info:SetPoint("TOPLEFT", row.Name, "BOTTOMLEFT", 0, -3)
     row.Info:SetPoint("TOPRIGHT", row.Name, "BOTTOMRIGHT", 0, -3)
     row.Info:SetJustifyH("LEFT")
     row.Info:SetWordWrap(false)
-
-    row:SetScript("OnDragStart", Row_OnDragStart)
-    row:SetScript("OnDragStop", Row_OnDragStop)
-    row:SetScript("OnEnter", Row_OnEnter)
-    row:SetScript("OnLeave", Row_OnLeave)
-    row:SetScript("PostClick", Row_PostClick)
+    local gray = GRAY_FONT_COLOR
+    if gray then row.Info:SetTextColor(gray.r, gray.g, gray.b) else row.Info:SetTextColor(0.5, 0.5, 0.5) end
+    SetRowText(row, nil, nil)
     return row
 end
 
@@ -214,19 +326,19 @@ local function SetLocked(row, locked)
     end
 end
 
+-- enabled: whether the icon can wear the outfit now (the name can always be previewed).
 local function SetState(row, active, locked, enabled)
     row.Active:SetShown(active)
-    row.Selected:SetShown(active)
-    row.Name:SetFontObject(active and "GameFontHighlight" or "GameFontNormal")
     SetLocked(row, locked)
-    row:SetEnabled(enabled)
+    row.Action:SetEnabled(enabled)
     row.Icon:SetDesaturated(not enabled)
-    row:SetAlpha(enabled and 1 or 0.55)
+    row.Action:SetAlpha(enabled and 1 or 0.55)
 end
 
-local function SetPreviewed(row, previewed)
-    row.Previewed:SetShown(previewed)
-    row.PreviewedBar:SetShown(previewed)
+-- Blizzard's look for the outfit it shows: gold card, white name.
+local function SetSelected(row, selected)
+    row.Selected:SetShown(selected)
+    row.Name:SetFontObject(selected and "GameFontHighlight" or "GameFontNormal")
 end
 
 ---------------------------------------------------------------------------
@@ -258,14 +370,35 @@ local function SituationText(categories)
     return table.concat(categories, TRANSMOG_SITUATION_CATEGORY_LIST_SEPARATOR or ", ")
 end
 
--- Textures only: safe in combat too.
-local function UpdatePreviewMarks()
-    if not equippedRow then return end
-    local id = Preview.GetPreviewedID()
-    SetPreviewed(equippedRow, id ~= nil and id == Preview.EQUIPPED)
-    for _, row in ipairs(rows) do
-        SetPreviewed(row, id ~= nil and id ~= Preview.EQUIPPED and row:IsShown() and row.outfitID == id)
+-- The selected row: the outfit the preview shows, or (preview closed) the one you wear, like
+-- Blizzard's list selects the outfit it views. Textures only: safe in combat too.
+local function SelectedID()
+    if Preview.IsOpen() then return Preview.GetPreviewedID() end
+    local O = C_TransmogOutfitInfo
+    if O.IsEquippedGearOutfitDisplayed() then return Preview.EQUIPPED end
+    return O.GetActiveOutfitID()
+end
+
+local function UpdateStatus()
+    if Compat.IsRestricted() then
+        frame.Status:SetText("|cffff6060Not available right now (encounter).|r")
+    elseif Preview.IsSupported() then
+        frame.Status:SetText("Icon wear · Name preview · Drag reorder")
+    else
+        frame.Status:SetText("Click wear · Drag reorder")
     end
+end
+
+-- Selection marks and the status line. Called on every refresh and whenever the
+-- preview changes outfit or opens/closes.
+local function UpdateSelection()
+    if not equippedRow then return end
+    local id = SelectedID()
+    SetSelected(equippedRow, id ~= nil and id == Preview.EQUIPPED)
+    for _, row in ipairs(rows) do
+        SetSelected(row, id ~= nil and id ~= Preview.EQUIPPED and row:IsShown() and row.outfitID == id)
+    end
+    UpdateStatus()
 end
 
 local function UpdateCooldowns()
@@ -294,7 +427,7 @@ local function Refresh()
 
     local gearDisplayed = OutfitInfo.IsEquippedGearOutfitDisplayed()
     -- Already showing your gear: clicking it again would do nothing.
-    equippedRow:SetAttribute("type1", not gearDisplayed and "outfit" or nil)
+    equippedRow.Action:SetAttribute("type1", not gearDisplayed and "outfit" or NOOP)
     SetState(equippedRow, gearDisplayed, OutfitInfo.IsEquippedGearOutfitLocked(),
         not restricted and not inEvent)
 
@@ -305,38 +438,32 @@ local function Refresh()
         order[i] = info.outfitID
         local row = rows[i]
         if not row then
-            row = CreateRow(content)
-            row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
-            row:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, -(i - 1) * ROW_H)
-            row:SetAttribute("type1", "outfit")
-            row:SetAttribute("action", "toggle") -- wearing it already: takes it off, like Blizzard's icons
+            local y = -(LIST_PAD + (i - 1) * ROW_PITCH)
+            row = CreateRow(content, true)
+            row:SetPoint("TOPLEFT", 0, y)
+            row:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, y)
+            row.Action:SetAttribute("action", "toggle") -- wearing it already: takes it off, like Blizzard's icons
             rows[i] = row
         end
         row.outfitID = info.outfitID
-        row:SetAttribute("outfit-index", info.playerFacingOutfitIndex)
+        row.Action:SetAttribute("outfit-index", info.playerFacingOutfitIndex)
         row.Icon:SetTexture(info.icon)
-        row.Name:SetText(info.name)
-        row.Info:SetText(SituationText(info.situationCategories))
+        SetRowText(row, info.name, SituationText(info.situationCategories))
         SetState(row, info.outfitID == activeID, OutfitInfo.IsLockedOutfit(info.outfitID),
             not restricted and (not inEvent or info.isEventOutfit))
-        if drag and drag.outfitID == info.outfitID then row:SetAlpha(DRAG_ALPHA) end
+        row:SetAlpha(drag and drag.outfitID == info.outfitID and DRAG_ALPHA or 1)
         row:Show()
     end
     for i = #outfits + 1, #rows do
         rows[i]:Hide()
         rows[i].outfitID = nil
-        rows[i]:SetAttribute("outfit-index", nil)
+        rows[i].Action:SetAttribute("outfit-index", nil)
     end
-    content:SetHeight(math.max(1, #outfits * ROW_H))
+    content:SetHeight(#outfits > 0 and LIST_PAD + #outfits * ROW_PITCH or 1)
     frame.Empty:SetShown(#outfits == 0)
 
-    if restricted then
-        frame.Status:SetText("|cffff6060Not available right now (encounter).|r")
-    else
-        frame.Status:SetText("Left-click wear · Drag to reorder")
-    end
     UpdateCooldowns()
-    UpdatePreviewMarks()
+    UpdateSelection()
 end
 
 ---------------------------------------------------------------------------
@@ -401,14 +528,16 @@ local function Reorder_OnUpdate(ghost, elapsed)
 
     -- The gap under the cursor. Dropping right above or below the row itself changes nothing.
     local cy = ns.Clamp(y, sBottom, sTop)
-    local slot = ns.Clamp(math.floor((content:GetTop() - cy) / ROW_H + 0.5), 0, #order)
+    local slot = ns.Clamp(math.floor((content:GetTop() - LIST_PAD - cy) / ROW_PITCH + 0.5), 0, #order)
     local from = IndexOf(drag.outfitID)
     local line = frame.InsertLine
     if from and slot ~= from and slot ~= from - 1 then
         drag.slot = slot
+        -- In the gap above row slot + 1 (the 2 px line straddles it).
+        local lineY = -(LIST_PAD + slot * ROW_PITCH) + ROW_GAP / 2 + 1
         line:ClearAllPoints()
-        line:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -slot * ROW_H + 1)
-        line:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, -slot * ROW_H + 1)
+        line:SetPoint("TOPLEFT", content, "TOPLEFT", CARD_X, lineY)
+        line:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, lineY)
         line:Show()
     else
         drag.slot = nil
@@ -418,7 +547,6 @@ end
 
 function StartReorder(row)
     GameTooltip_Hide()
-    Preview.CancelHover()
     drag = { outfitID = row.outfitID }
     row:SetAlpha(DRAG_ALPHA)
     local ghost = frame.DragGhost
@@ -442,22 +570,18 @@ end
 local function CreateReorderWidgets(content)
     local ghost = CreateFrame("Frame", nil, frame)
     ghost:SetFrameStrata("TOOLTIP")
-    ghost:SetSize(LIST_W - 56, ROW_H)
+    ghost:SetSize(LIST_RIGHT - LIST_LEFT, ROW_H)
+    ghost:SetAlpha(0.9)
     ghost:EnableMouse(false)
     ghost:Hide()
-    local bg = ghost:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0, 0, 0, 0.75)
-    ghost.Icon = ghost:CreateTexture(nil, "ARTWORK")
-    ghost.Icon:SetSize(ICON, ICON)
-    ghost.Icon:SetPoint("LEFT", 8, 0)
-    local border = ghost:CreateTexture(nil, "OVERLAY")
-    border:SetAtlas("transmog-outfit-spellframe", false)
-    border:SetSize(ICON + 10, ICON + 10)
-    border:SetPoint("CENTER", ghost.Icon)
+    CreateIconArt(ghost, ICON_X + ICON_BOX / 2)
+    CreateCardArt(ghost, CARD_X, 1)
+    local selected = ghost:CreateTexture(nil, "ARTWORK")
+    SetAtlasOr(selected, "transmog-outfit-card-selected", false, 1, 0.82, 0, 0.14)
+    selected:SetAllPoints(ghost.Card)
     ghost.Name = ghost:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    ghost.Name:SetPoint("LEFT", ghost.Icon, "RIGHT", 10, 0)
-    ghost.Name:SetPoint("RIGHT", -6, 0)
+    ghost.Name:SetPoint("LEFT", TEXT_X, 0)
+    ghost.Name:SetPoint("RIGHT", -10, 0)
     ghost.Name:SetJustifyH("LEFT")
     ghost.Name:SetWordWrap(false)
     ghost:SetScript("OnUpdate", Reorder_OnUpdate)
@@ -511,59 +635,86 @@ local function ApplyPreviewSize()
     end
     Compat.SetResizeBounds(frame, width, minH, width, MAX_H)
     frame:SetSize(width, ns.Clamp(frame:GetHeight(), minH, MAX_H))
+    frame.CornerLine:SetShown(open)
     SavePosition()
 end
 
-local ARROW_ATLAS = { [true] = "common-icon-backarrow", [false] = "common-icon-forwardarrow" }
-local ARROW_FILE = {
-    [true] = "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-",
-    [false] = "Interface\\Buttons\\UI-SpellbookIcon-NextPage-",
-}
+-- The preview button: in the title bar, next to the close button and the same size. Blizzard's square
+-- button (the one under its model previews) with its "view" eye (the quest tracker's); while the
+-- preview is open it stays pressed and the eye is lit.
+local TOGGLE_SIZE = 26              -- the square art has a soft margin: its visible part matches the close button
+local EYE_ATLAS = "socialqueuing-icon-eye"
+local BUTTON_UP, BUTTON_DOWN = "common-button-square-gray-up", "common-button-square-gray-down"
+local FILE_UP, FILE_DOWN = "Interface\\Buttons\\UI-SquareButton-Up", "Interface\\Buttons\\UI-SquareButton-Down"
 
-local function HasAtlas(atlas)
-    return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) ~= nil
+local function SetButtonArt(texture, atlas, file)
+    if HasAtlas(atlas) then texture:SetAtlas(atlas, false) else texture:SetTexture(file) end
 end
 
 local function UpdatePreviewToggle()
     local toggle = frame.PreviewToggle
     if not toggle then return end
     local open = Preview.IsOpen()
-    if HasAtlas(ARROW_ATLAS[open]) then
-        toggle.Icon:SetAtlas(ARROW_ATLAS[open], false)
-    else
-        toggle.Icon:SetTexture(ARROW_FILE[open] .. "Up")
-    end
+    SetButtonArt(toggle.Art, open and BUTTON_DOWN or BUTTON_UP, open and FILE_DOWN or FILE_UP)
+    toggle.Icon:ClearAllPoints()
+    toggle.Icon:SetPoint("CENTER", open and 1 or 0, open and -1 or 0) -- pressed: art and eye shift down-right
+    if open then toggle.Icon:SetVertexColor(1, 0.86, 0.3) else toggle.Icon:SetVertexColor(0.85, 0.85, 0.85) end
 end
 
-local function SetPreviewOpen(open)
+-- open: true/false. outfitID (optional): what to show when opening (else the last outfit, or what you wear).
+function SetPreviewOpen(open, outfitID)
     if InCombatLockdown() then return end -- resizing moves the secure rows
     ns.db.outfitsWindow.preview = open and true or false
-    Preview.SetShown(open)
+    Preview.SetShown(open, outfitID)
     ApplyPreviewSize()
     UpdatePreviewToggle()
 end
 
+local function PreviewToggle_OnEnter(toggle)
+    GameTooltip:SetOwner(toggle, "ANCHOR_RIGHT")
+    GameTooltip:SetText(Preview.IsOpen() and "Hide preview" or "Show preview")
+    GameTooltip:AddLine("Click an outfit's name to see it on your character, click its icon to wear it.", 1, 1, 1, true)
+    GameTooltip:Show()
+end
+
 local function CreatePreviewToggle()
     local toggle = CreateFrame("Button", nil, frame)
-    toggle:SetSize(22, 22)
-    toggle:SetPoint("TOPRIGHT", -26, -1)
-    toggle:SetFrameLevel(frame:GetFrameLevel() + 520) -- above the panel's title container
+    toggle:SetSize(TOGGLE_SIZE, TOGGLE_SIZE)
+    local close = frame.CloseButton
+    if close then
+        toggle:SetPoint("RIGHT", close, "LEFT", 2, 0)
+        toggle:SetFrameLevel(close:GetFrameLevel())
+    else
+        toggle:SetPoint("TOPRIGHT", -22, 1)
+        toggle:SetFrameLevel(frame:GetFrameLevel() + 510)
+    end
+
+    toggle.Art = toggle:CreateTexture(nil, "BACKGROUND")
+    toggle.Art:SetAllPoints()
+
     toggle.Icon = toggle:CreateTexture(nil, "ARTWORK")
-    toggle.Icon:SetSize(14, 14)
-    toggle.Icon:SetPoint("CENTER")
-    toggle.Icon:SetVertexColor(0.9, 0.9, 0.9)
-    toggle:SetScript("OnClick", function() SetPreviewOpen(not Preview.IsOpen()) end)
-    toggle:SetScript("OnEnter", function(self)
-        self.Icon:SetVertexColor(1, 1, 1)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(Preview.IsOpen() and "Hide preview" or "Show preview")
-        GameTooltip:AddLine("See your outfits on your character without wearing them: point at an outfit in the list.", 1, 1, 1, true)
-        GameTooltip:Show()
+    toggle.Icon:SetSize(13, 13)
+    if HasAtlas(EYE_ATLAS) then
+        toggle.Icon:SetAtlas(EYE_ATLAS, false)
+    else
+        toggle.Icon:SetTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up")
+    end
+
+    local highlight = toggle:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints(toggle.Icon)
+    if HasAtlas(EYE_ATLAS) then highlight:SetAtlas(EYE_ATLAS, false) else highlight:SetColorTexture(1, 1, 1, 0.2) end
+    highlight:SetBlendMode("ADD")
+    highlight:SetAlpha(0.5)
+
+    toggle:SetScript("OnClick", function(self)
+        if PlaySound and SOUNDKIT then
+            PlaySound(Preview.IsOpen() and SOUNDKIT.IG_MAINMENU_CLOSE or SOUNDKIT.IG_MAINMENU_OPEN)
+        end
+        SetPreviewOpen(not Preview.IsOpen())
+        if self:IsMouseOver() then PreviewToggle_OnEnter(self) end -- new tooltip title
     end)
-    toggle:SetScript("OnLeave", function(self)
-        self.Icon:SetVertexColor(0.9, 0.9, 0.9)
-        GameTooltip_Hide()
-    end)
+    toggle:SetScript("OnEnter", PreviewToggle_OnEnter)
+    toggle:SetScript("OnLeave", GameTooltip_Hide)
     frame.PreviewToggle = toggle
     UpdatePreviewToggle()
 end
@@ -607,6 +758,76 @@ local function HookCombat()
     ns.RegisterEvent("PLAYER_REGEN_ENABLED", OnCombatEnd)
 end
 
+-- The list column, drawn like Blizzard's OutfitCollection: dark background, soft gradients at the top
+-- and bottom, and its corner line on the right edge (shown while the preview is open next to it).
+local function CreateListColumn(top, inset)
+    local left = frame.insetSide
+    local bg = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
+    bg:SetPoint("TOPLEFT", left, -top)
+    bg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", LIST_W, inset)
+    SetAtlasOr(bg, "transmog-outfit-darkbg", false, 0, 0, 0, 0.35)
+
+    local gradientTop = frame:CreateTexture(nil, "BACKGROUND", nil, 3)
+    if SetAtlasOr(gradientTop, "transmog-outfit-toptexture", false) then
+        gradientTop:SetPoint("TOPLEFT", left, -top)
+        gradientTop:SetPoint("TOPRIGHT", frame, "TOPLEFT", LIST_W, -top)
+        gradientTop:SetHeight(AtlasHeight("transmog-outfit-toptexture", 120))
+    end
+    local gradientBottom = frame:CreateTexture(nil, "BACKGROUND", nil, 3)
+    if SetAtlasOr(gradientBottom, "transmog-outfit-bottomtexture", false) then
+        gradientBottom:SetPoint("BOTTOMLEFT", left, inset)
+        gradientBottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", LIST_W, inset)
+        gradientBottom:SetHeight(AtlasHeight("transmog-outfit-bottomtexture", 120))
+    end
+
+    local corner = frame:CreateTexture(nil, "BACKGROUND", nil, 4)
+    SetAtlasOr(corner, "transmog-outfit-darkbg-cornerline", false, 1, 1, 1, 0.08)
+    corner:SetPoint("TOPRIGHT", frame, "TOPLEFT", LIST_W, -top)
+    corner:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", LIST_W, inset)
+    corner:SetWidth(HasAtlas("transmog-outfit-darkbg-cornerline") and 6 or 1)
+    corner:Hide()
+    frame.CornerLine = corner
+end
+
+-- Blizzard's gold divider line across the list column. point: TOPLEFT (y from the top) or BOTTOMLEFT.
+local function CreateDivider(point, y)
+    local line = frame:CreateTexture(nil, "ARTWORK")
+    if SetAtlasOr(line, "transmog-outfit-dividerline", false, 1, 0.82, 0, 0.25) then
+        line:SetHeight(AtlasHeight("transmog-outfit-dividerline", 2))
+    else
+        line:SetHeight(1)
+    end
+    -- Both ends are measured from the window's left edge (its width changes with the preview).
+    line:SetPoint(point, frame, point, frame.insetSide + 4, y)
+    line:SetPoint(point == "TOPLEFT" and "TOPRIGHT" or "BOTTOMRIGHT", frame, point, LIST_W - 4, y)
+end
+
+-- Blizzard's thin scroll bar (the one its outfit list uses), only while the list doesn't fit. Without
+-- it (older clients), the mouse wheel still scrolls.
+local function SetUpScrolling(scroll)
+    local canUseBar = ScrollUtil and ScrollUtil.InitScrollFrameWithScrollBar
+        and C_XMLUtil and C_XMLUtil.GetTemplateInfo and C_XMLUtil.GetTemplateInfo("MinimalScrollBar")
+    local ok, bar = false, nil
+    if canUseBar then ok, bar = pcall(CreateFrame, "EventFrame", nil, frame, "MinimalScrollBar") end
+    if ok and bar then
+        bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 6, -4)
+        bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 6, 4)
+        ScrollUtil.InitScrollFrameWithScrollBar(scroll, bar)
+        scroll:EnableMouseWheel(true)
+        if scroll.SetPanExtent then scroll:SetPanExtent(ROW_PITCH) end -- one row per wheel step
+        bar:Hide()
+        scroll:HookScript("OnScrollRangeChanged", function(_, _, yRange)
+            bar:SetShown((yRange or 0) > 0.5)
+        end)
+        frame.ScrollBar = bar
+        return
+    end
+    scroll:EnableMouseWheel(true)
+    scroll:SetScript("OnMouseWheel", function(s, delta)
+        s:SetVerticalScroll(ns.Clamp(s:GetVerticalScroll() - delta * ROW_PITCH, 0, s:GetVerticalScrollRange()))
+    end)
+end
+
 local function CreateWindow()
     frame = Compat.CreatePanelFrame("BetterTransmogOutfitsFrame", "Outfits")
     local CONTENT_TOP, CONTENT_INSET = frame.insetTop, frame.insetBottom
@@ -628,59 +849,46 @@ local function CreateWindow()
     -- For OutfitPreview: where its area starts and the frame's inner margins.
     frame.listWidth, frame.contentTop, frame.contentInset = LIST_W, CONTENT_TOP, CONTENT_INSET
 
-    -- Darker list column, like the outfit list in Blizzard's transmog window.
-    local listBg = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
-    listBg:SetPoint("TOPLEFT", frame.insetSide + 2, -CONTENT_TOP)
-    listBg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", LIST_W, CONTENT_INSET)
-    if HasAtlas("transmog-outfit-darkbg") then
-        listBg:SetAtlas("transmog-outfit-darkbg", false)
-        listBg:SetAlpha(0.6)
-    else
-        listBg:SetColorTexture(0, 0, 0, 0.25)
-    end
+    CreateListColumn(CONTENT_TOP, CONTENT_INSET)
 
-    -- "Show equipped gear" sits above the list, like in Blizzard's window.
-    equippedRow = CreateRow(frame)
+    -- "Show equipped gear" sits above the list, like in Blizzard's window: icon and gold label.
+    local headerTop = CONTENT_TOP + 10
+    equippedRow = CreateRow(frame, false)
     equippedRow.isEquipped = true
-    equippedRow:SetAttribute("action", "clear")
-    equippedRow:SetPoint("TOPLEFT", 12, -(CONTENT_TOP + 8))
-    equippedRow:SetPoint("TOPRIGHT", frame, "TOPLEFT", LIST_W - 12, -(CONTENT_TOP + 8))
+    equippedRow.Action:SetAttribute("action", "clear")
+    equippedRow:SetPoint("TOPLEFT", LIST_LEFT, -headerTop)
+    equippedRow:SetPoint("TOPRIGHT", frame, "TOPLEFT", LIST_RIGHT, -headerTop)
     equippedRow.Icon:SetTexture(C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(CLEAR_SPELL_ID) or 134400)
-    equippedRow.Name:SetText(C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(CLEAR_SPELL_ID) or "Show equipped gear")
-    equippedRow.Info:SetText("Your gear without an outfit")
+    SetRowText(equippedRow, TRANSMOG_SHOW_EQUIPPED_GEAR
+        or C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(CLEAR_SPELL_ID) or "Show equipped gear")
 
-    local divider = frame:CreateTexture(nil, "ARTWORK")
-    if HasAtlas("transmog-outfit-dividerline") then
-        divider:SetAtlas("transmog-outfit-dividerline", false)
-        divider:SetHeight(2)
-    else
-        divider:SetColorTexture(1, 0.82, 0, 0.25)
-        divider:SetHeight(1)
-    end
-    divider:SetPoint("TOPLEFT", equippedRow, "BOTTOMLEFT", 0, -4)
-    divider:SetPoint("TOPRIGHT", equippedRow, "BOTTOMRIGHT", 0, -4)
+    -- Blizzard's divider lines above and below the list. The scroll frame anchors to the window, not to
+    -- them: the secure rows inside can't depend on a texture's position ("Cannot anchor protected
+    -- frames to regions").
+    local listTop = headerTop + ROW_H + 12
+    CreateDivider("TOPLEFT", -(listTop - 2))
+    CreateDivider("BOTTOMLEFT", BOTTOM_H - 2)
 
-    local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
-    -- Anchor to the row, not the divider: the secure rows inside can't depend on a texture's position
-    -- ("Cannot anchor protected frames to regions"). 4 gap + 1 divider + 6 gap.
-    scroll:SetPoint("TOPLEFT", equippedRow, "BOTTOMLEFT", 0, -11)
-    scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", LIST_W - 32, 34)
+    local scroll = CreateFrame("ScrollFrame", nil, frame)
+    scroll:SetPoint("TOPLEFT", LIST_LEFT, -listTop)
+    scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", LIST_RIGHT, BOTTOM_H + 2)
     local content = CreateFrame("Frame", nil, scroll)
-    content:SetSize(LIST_W - 56, 1)
+    content:SetSize(LIST_RIGHT - LIST_LEFT, 1)
     scroll:SetScrollChild(content)
     frame.Scroll, frame.Content = scroll, content
+    SetUpScrolling(scroll)
     CreateReorderWidgets(content)
 
     frame.Empty = frame:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-    frame.Empty:SetPoint("TOPLEFT", scroll, "TOPLEFT", 4, -8)
-    frame.Empty:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", -4, -8)
+    frame.Empty:SetPoint("TOPLEFT", scroll, "TOPLEFT", 6, -10)
+    frame.Empty:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", -6, -10)
     frame.Empty:SetJustifyH("LEFT")
     frame.Empty:SetText("No saved outfits yet. Save outfits at a transmogrifier, then switch between them here.")
     frame.Empty:Hide()
 
     frame.Status = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    frame.Status:SetPoint("BOTTOMLEFT", 14, 14)
-    frame.Status:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", LIST_W - 26, 14)
+    frame.Status:SetPoint("BOTTOMLEFT", 14, CONTENT_INSET + 11)
+    frame.Status:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", LIST_W - 20, CONTENT_INSET + 11)
     frame.Status:SetJustifyH("LEFT")
     frame.Status:SetWordWrap(false)
 
@@ -698,7 +906,7 @@ local function CreateWindow()
         SavePosition()
     end)
 
-    Preview.Attach(frame, UpdatePreviewMarks)
+    Preview.Attach(frame, UpdateSelection)
     if Preview.IsSupported() then CreatePreviewToggle() end
 
     frame:SetScript("OnEvent", OnEvent)
@@ -733,7 +941,8 @@ function ns.ShowOutfits()
     if created then CreateWindow() end
     frame:Show()
     frame:Raise()
-    if created and ns.db.outfitsWindow.preview and Preview.IsSupported() then SetPreviewOpen(true) end
+    -- The preview starts open (nil = never toggled); only closing it with the tab saves false.
+    if created and ns.db.outfitsWindow.preview ~= false and Preview.IsSupported() then SetPreviewOpen(true) end
 end
 
 function ns.ToggleOutfits()
