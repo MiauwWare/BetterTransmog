@@ -6,7 +6,8 @@
 --
 -- Changing the displayed outfit is protected (ChangeDisplayedOutfit / ChangeToOutfit cast the outfit
 -- spell), so each row is a SecureActionButton using Blizzard's own "outfit" action (the one /outfit
--- uses). That action has no lock toggle, so locking stays in Blizzard's transmog window / spellbook.
+-- uses). That action has no lock toggle, so right-clicking the icon locks through Blizzard's secure
+-- "action" type instead, like an outfit on your action bars (see Lock below).
 -- Secure buttons make the window protected in combat: it closes when combat starts (the last moment it
 -- still can) and reopens after. It is also disabled while an encounter restriction is active.
 -- It never opens Blizzard's transmog window (that is what caused v2's taint errors).
@@ -96,6 +97,44 @@ local function Part_OnDragStop()
     StopReorder(true)
 end
 
+-- Blizzard's outfit tooltips (SetOutfit, and SetSpellByID for "show equipped gear") show the outfit
+-- spell's description, which ends with how to lock it: "Lock Appearance: … <Right Click to toggle lock
+-- appearance>". True on the icon (see Lock below), not on the name card, which is a plain button: there
+-- the tooltip is built from the same data with the description cut after its first paragraph (the lock
+-- part always follows a blank line, in every language) and our own hint points at the icon.
+local DESCRIPTION_LINE = Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType.SpellDescription
+local tipSpellDescription      -- the spell's description, to recognize it if the line type differs
+local descriptionSeen = false  -- this pass already kept the description's first part
+
+local function DropLockHint(_, line)
+    local text = line.leftText
+    if type(text) ~= "string" or Compat.IsSecret(text) or line.rightText then return false end
+    if line.type ~= DESCRIPTION_LINE and text ~= tipSpellDescription then return false end
+    if descriptionSeen then return true end -- description split into lines: the rest is the lock part
+    descriptionSeen = true
+    local cut = text:find("\r?\n%s*\r?\n") or text:find("|n|n", 1, true)
+    if cut then line.leftText = text:sub(1, cut - 1) end
+    return false
+end
+
+local function EndTooltipPass()
+    descriptionSeen = false
+end
+
+-- Like tooltip:SetX(...), via C_TooltipInfo[getterName]; false if this client can't (caller falls back).
+-- The info keeps the filter, so Blizzard's rebuilds (TOOLTIP_DATA_UPDATE) drop the hint too.
+local function SetTooltipWithoutLockHint(spellID, getterName, ...)
+    if not (Compat.hasTooltipInfo and C_TooltipInfo[getterName]) then return false end
+    local desc = C_Spell and C_Spell.GetSpellDescription and C_Spell.GetSpellDescription(spellID)
+    tipSpellDescription = (type(desc) == "string" and not Compat.IsSecret(desc) and desc ~= "") and desc or nil
+    descriptionSeen = false
+    local info = CreateBaseTooltipInfo and CreateBaseTooltipInfo(getterName, ...)
+        or { getterName = getterName, getterArgs = { ... } }
+    info.linePreCall = DropLockHint
+    info.tooltipPostCall = EndTooltipPass
+    return GameTooltip:ProcessInfo(info) and true or false
+end
+
 local function Part_OnEnter(part)
     if drag then return end -- no tooltips while reordering
     local row = part.row
@@ -108,9 +147,13 @@ local function Part_OnEnter(part)
         GameTooltip:SetOwner(part, "ANCHOR_RIGHT")
     end
     if row.isEquipped then
-        GameTooltip:SetSpellByID(CLEAR_SPELL_ID)
+        if onIcon or not SetTooltipWithoutLockHint(CLEAR_SPELL_ID, "GetSpellByID", CLEAR_SPELL_ID) then
+            GameTooltip:SetSpellByID(CLEAR_SPELL_ID)
+        end
     elseif row.outfitID and Compat.hasOutfitTooltip then
-        GameTooltip:SetOutfit(row.outfitID)
+        if onIcon or not SetTooltipWithoutLockHint(Compat.OUTFIT_SPELL_ID, "GetOutfit", row.outfitID) then
+            GameTooltip:SetOutfit(row.outfitID)
+        end
     else
         GameTooltip:SetText(row.Name:GetText() or "")
     end
@@ -122,6 +165,7 @@ local function Part_OnEnter(part)
     else
         GameTooltip:AddLine("|cffffd200Click|r  preview", 1, 1, 1)
         GameTooltip:AddLine("|cffffd200Click the icon|r  " .. wear, 1, 1, 1)
+        GameTooltip:AddLine("|cffffd200Right-click the icon|r  lock appearance", 1, 1, 1)
     end
     if row.isEquipped then
         GameTooltip:AddLine("|cffffd200Drag|r  put on an action bar", 1, 1, 1)
@@ -139,9 +183,75 @@ local function Part_OnLeave()
     GameTooltip_Hide()
 end
 
--- The icon: PostClick (never OnClick: that would replace the secure handler) runs after the secure
--- click, as our own code. Shift-click links: "shift-type1" is Blizzard's no-op, so nothing was worn.
+-- Lock (right-click the icon). Toggling the lock is protected (ChangeDisplayedOutfit's toggleLock) and
+-- the secure "outfit" action can't do it, but action bars can: right-clicking an outfit action runs
+-- UseAction(slot, nil, "RightButton") and the game toggles the lock. So the icon's right-click is
+-- Blizzard's secure "action" type on an action slot that holds the outfit: the one it already has on
+-- your bars, else an empty slot it is placed in for this click only (PreClick places it, PostClick
+-- empties the slot again; no frame is drawn in between, so the bars never show it).
+local MAX_ACTION_SLOT = 180
+local borrowedSlot -- the empty slot this click put the outfit in
+
+local function IsRowAction(slot, row)
+    if row.isEquipped then
+        return C_ActionBar ~= nil and C_ActionBar.IsEquippedGearOutfitAction ~= nil
+            and C_ActionBar.IsEquippedGearOutfitAction(slot) or false
+    end
+    local actionType, id = GetActionInfo(slot)
+    return actionType == "outfit" and id == row.outfitID
+end
+
+-- Slots 121-144 are the override/possess and temporary bars the game fills itself: never borrowed.
+local function FindLockSlot(row)
+    for slot = 1, MAX_ACTION_SLOT do
+        if IsRowAction(slot, row) then return slot end
+    end
+    for slot = MAX_ACTION_SLOT, 1, -1 do
+        if (slot < 121 or slot > 144) and not Compat.HasAction(slot) then return slot, true end
+    end
+end
+
+local function LockSlot(row)
+    if not (Compat.HasAction and GetActionInfo and PlaceAction and PickupAction) then return nil end
+    local slot, empty = FindLockSlot(row)
+    if not slot then return nil, "No free action slot to lock with: put the outfit on an action bar and right-click it there." end
+    if not empty then return slot end
+    if GetCursorInfo() then return nil, "Put down what's on your cursor first, then right-click to lock." end
+    C_TransmogOutfitInfo.PickupOutfit(row.isEquipped and 0 or row.outfitID)
+    PlaceAction(slot)
+    ClearCursor()
+    borrowedSlot = slot -- PostClick empties it, whatever happens next
+    if not IsRowAction(slot, row) then
+        return nil, "Could not lock from here: put the outfit on an action bar and right-click it there."
+    end
+    return slot
+end
+
+-- PreClick/PostClick (never OnClick: that would replace the secure handler) run just before and after
+-- the secure click, as our own code; out of combat only (the window is closed in combat anyway).
+local function Action_PreClick(action, button)
+    if button ~= "RightButton" or InCombatLockdown() then return end
+    local row = action.row
+    local slot, err
+    if row.isEquipped or row.outfitID then slot, err = LockSlot(row) end
+    action:SetAttribute("type2", slot and "action" or NOOP)
+    action:SetAttribute("action2", slot)
+    if err then ns.Print(err) end
+end
+
+-- Shift-click links: "shift-type1" is Blizzard's no-op, so nothing was worn.
 local function Action_PostClick(action, button)
+    if borrowedSlot then
+        if not InCombatLockdown() and not GetCursorInfo() then
+            PickupAction(borrowedSlot)
+            ClearCursor()
+        end
+        borrowedSlot = nil
+    end
+    if button == "RightButton" and not InCombatLockdown() then
+        action:SetAttribute("type2", NOOP)
+        action:SetAttribute("action2", nil)
+    end
     if button == "LeftButton" and IsShiftKeyDown() then LinkRow(action.row) end
 end
 
@@ -238,6 +348,9 @@ local function CreateRow(parent, withCard)
     action:SetAttribute("useOnKeyDown", false)
     action:SetAttribute("type1", "outfit")
     action:SetAttribute("shift-type1", NOOP) -- shift-click links instead of wearing
+    action:SetAttribute("type2", NOOP)        -- right-click locks: set up by PreClick
+    action:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    action:SetScript("PreClick", Action_PreClick)
     action:SetScript("PostClick", Action_PostClick)
     row.Action = action
 
