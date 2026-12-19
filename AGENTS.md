@@ -22,7 +22,7 @@ Author / credit: **Miauwware (pookie)** — "Made with love by Miauwware (pookie
    addons' tabs built on Blizzard's paged grid) get as many columns and rows as fit.
 3. **Character preview width** (450–900): drag the preview's right edge (splitter; the wardrobe keeps
    its minimum width) or use the setting slider, both applied live and saved to `previewWidth`.
-   **Outfit list collapse** arrow (remembered).
+   **Outfit list collapse** button (remembered).
 4. **Extended zoom** on the character preview; **Link outfit** button (chat link of the previewed outfit).
 5. **Outfits window** usable anywhere. Each row is two parts, like Blizzard's outfit list: click the
    **icon** = wear (again = take it off), click the **name** = select it and show it in the preview
@@ -97,8 +97,10 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 - Our buttons: drag handle over the title bar from x=84 to 64 px before the right edge (leaves the
   close button and BetterWardrobe's toggle next to it free); settings cog at the title bar's left;
   resize grip bottom-right; preview width handle (8 px, full height) inside the preview's right edge;
-  Link button bottom-left of the preview; collapse arrow at the preview's left
-  edge, vertically centered (BetterWardrobe uses the preview's top-left under the toggles).
+  Link button bottom-left of the preview; outfit list collapse button in the preview's top-left
+  corner (5, -3), 24 px red `RedButton-Condense`/`-Expand` like the close button, hit rect inset 2 px
+  (Blizzard's ToggleOptions checkboxes start at (25, -25); BetterWardrobe's buttons go under them).
+  Fallback without those atlases: spellbook page arrows at the preview's left edge, vertically centered.
 
 ## Layout (Layout.lua)
 

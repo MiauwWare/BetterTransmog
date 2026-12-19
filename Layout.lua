@@ -275,9 +275,28 @@ end
 -- Collapse / expand the outfit list
 ---------------------------------------------------------------------------
 
+-- The button sits in the preview's top-left corner, right next to the outfit list (or the window's
+-- left edge while the list is hidden), drawn like the window's close button: Blizzard's red
+-- maximize/minimize button, like the Outfits window's preview button. Condense arrows while the list
+-- is shown (click to hide it), expand arrows while it is hidden. Blizzard's checkboxes start at
+-- (25, -25) in the preview, so the click area is inset a little. Where the RedButton atlases are
+-- missing: the spellbook page arrows at the preview's left edge, vertically centered.
+local RED_EXPAND, RED_CONDENSE = "RedButton-Expand", "RedButton-Condense"
+local useRed -- set when the button is built
+
+local function HasAtlas(atlas)
+    return C_Texture ~= nil and C_Texture.GetAtlasInfo ~= nil and C_Texture.GetAtlasInfo(atlas) ~= nil
+end
+
 local function UpdateCollapseButton()
     if not collapseButton then return end
     local collapsed = ns.db.outfitListCollapsed
+    if useRed then
+        local atlas = collapsed and RED_EXPAND or RED_CONDENSE
+        collapseButton:SetNormalAtlas(atlas)
+        collapseButton:SetPushedAtlas(atlas .. "-Pressed")
+        return
+    end
     -- Points the way the list will move: left to hide it, right to bring it back.
     local base = collapsed and "Interface\\Buttons\\UI-SpellbookIcon-NextPage-" or "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-"
     collapseButton:SetNormalTexture(base .. "Up")
@@ -286,11 +305,19 @@ local function UpdateCollapseButton()
 end
 
 local function CreateCollapseButton(preview)
+    useRed = HasAtlas(RED_EXPAND) and HasAtlas(RED_CONDENSE)
     collapseButton = CreateFrame("Button", nil, preview)
-    collapseButton:SetSize(26, 26)
-    collapseButton:SetPoint("LEFT", preview, "LEFT", 0, 0)
+    if useRed then
+        collapseButton:SetSize(24, 24) -- = the close button
+        collapseButton:SetPoint("TOPLEFT", preview, "TOPLEFT", 5, -3)
+        collapseButton:SetHitRectInsets(2, 2, 2, 2)
+        collapseButton:SetHighlightAtlas("RedButton-Highlight", "ADD")
+    else
+        collapseButton:SetSize(26, 26)
+        collapseButton:SetPoint("LEFT", preview, "LEFT", 0, 0)
+        collapseButton:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    end
     collapseButton:SetFrameLevel(preview:GetFrameLevel() + 50) -- above the model scene, which eats clicks
-    collapseButton:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
     collapseButton:SetScript("OnClick", function()
         ns.db.outfitListCollapsed = not ns.db.outfitListCollapsed
         Layout.Refresh()
