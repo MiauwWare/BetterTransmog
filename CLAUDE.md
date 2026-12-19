@@ -28,7 +28,7 @@ Author / credit: **Miauwware (pookie)** — "Made with love by Miauwware (pookie
    **icon** = wear (again = take it off), click the **name** = select it and show it in the preview
    (opens the preview if closed). Drag a row to reorder the list (order saved per character), drag it
    out of the list to put it on action bars, "show equipped gear" row, active/locked/cooldown shown.
-   **Preview** as its collapsible right side: eye button in the title bar next to the close button
+   **Preview** as its collapsible right side: expand/collapse button in the title bar next to the close button, drawn like it (`RedButton-Expand`/`-Condense`; gray square + eye fallback)
    (**open by default**, closing it is remembered). No hover preview.
    Shift-click a row: link the outfit in chat. No lock toggle: the secure "outfit"
    action has none and the lock API is protected. Closes at combat start, reopens after; disabled during encounter restrictions.

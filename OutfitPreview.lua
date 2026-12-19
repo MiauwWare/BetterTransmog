@@ -1,6 +1,6 @@
 -- BetterTransmog: outfit preview (the collapsible right side of the Outfits window)
 -- Shows a saved outfit on your character without wearing it: clicking an outfit's name in the list
--- shows it here (its icon wears it: Outfits.lua). The eye button in the window's title bar opens and
+-- shows it here (its icon wears it: Outfits.lua). The expand/collapse button in the window's title bar opens and
 -- closes the preview (open by default, remembered).
 --
 -- How: an outfit's appearances can only be read for the "viewed" outfit (the one Blizzard's transmog
