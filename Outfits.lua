@@ -10,7 +10,7 @@
 -- Secure buttons make the window protected in combat: it closes when combat starts (the last moment it
 -- still can) and reopens after. It is also disabled while an encounter restriction is active.
 -- It never opens Blizzard's transmog window (that is what caused v2's taint errors).
--- The right side is a collapsible outfit preview (OutfitPreview.lua), open by default: the eye button
+-- The right side is a collapsible outfit preview (OutfitPreview.lua), open by default: the expand button
 -- in the title bar opens and closes it, the window grows to the right. Clicking a name while it is
 -- closed opens it.
 -- Nothing is built until the window first opens; it only listens to events while shown (plus the
@@ -639,9 +639,12 @@ local function ApplyPreviewSize()
     SavePosition()
 end
 
--- The preview button: in the title bar, next to the close button and the same size. Blizzard's square
--- button (the one under its model previews) with its "view" eye (the quest tracker's); while the
--- preview is open it stays pressed and the eye is lit.
+-- The preview button: in the title bar, right next to the close button and drawn like it: Blizzard's
+-- red maximize/minimize button (world map, professions). Expand arrows while the preview is closed (the
+-- window grows), condense arrows while it is open. Where those atlases are missing: Blizzard's gray
+-- square button with an eye (the quest tracker's), pressed and lit while open.
+local RED_SIZE = 24                 -- = the close button
+local RED_EXPAND, RED_CONDENSE = "RedButton-Expand", "RedButton-Condense"
 local TOGGLE_SIZE = 26              -- the square art has a soft margin: its visible part matches the close button
 local EYE_ATLAS = "socialqueuing-icon-eye"
 local BUTTON_UP, BUTTON_DOWN = "common-button-square-gray-up", "common-button-square-gray-down"
@@ -655,6 +658,12 @@ local function UpdatePreviewToggle()
     local toggle = frame.PreviewToggle
     if not toggle then return end
     local open = Preview.IsOpen()
+    if toggle.red then
+        local atlas = open and RED_CONDENSE or RED_EXPAND
+        toggle:SetNormalAtlas(atlas)
+        toggle:SetPushedAtlas(atlas .. "-Pressed")
+        return
+    end
     SetButtonArt(toggle.Art, open and BUTTON_DOWN or BUTTON_UP, open and FILE_DOWN or FILE_UP)
     toggle.Icon:ClearAllPoints()
     toggle.Icon:SetPoint("CENTER", open and 1 or 0, open and -1 or 0) -- pressed: art and eye shift down-right
@@ -677,18 +686,8 @@ local function PreviewToggle_OnEnter(toggle)
     GameTooltip:Show()
 end
 
-local function CreatePreviewToggle()
-    local toggle = CreateFrame("Button", nil, frame)
-    toggle:SetSize(TOGGLE_SIZE, TOGGLE_SIZE)
-    local close = frame.CloseButton
-    if close then
-        toggle:SetPoint("RIGHT", close, "LEFT", 2, 0)
-        toggle:SetFrameLevel(close:GetFrameLevel())
-    else
-        toggle:SetPoint("TOPRIGHT", -22, 1)
-        toggle:SetFrameLevel(frame:GetFrameLevel() + 510)
-    end
-
+-- Fallback art: gray square button + eye.
+local function CreateSquareArt(toggle)
     toggle.Art = toggle:CreateTexture(nil, "BACKGROUND")
     toggle.Art:SetAllPoints()
 
@@ -705,6 +704,28 @@ local function CreatePreviewToggle()
     if HasAtlas(EYE_ATLAS) then highlight:SetAtlas(EYE_ATLAS, false) else highlight:SetColorTexture(1, 1, 1, 0.2) end
     highlight:SetBlendMode("ADD")
     highlight:SetAlpha(0.5)
+end
+
+local function CreatePreviewToggle()
+    local toggle = CreateFrame("Button", nil, frame)
+    toggle.red = HasAtlas(RED_EXPAND) and HasAtlas(RED_CONDENSE)
+    local size = toggle.red and RED_SIZE or TOGGLE_SIZE
+    toggle:SetSize(size, size)
+    local close = frame.CloseButton
+    if close then
+        -- Blizzard puts its maximize/minimize button flush against the close button (professions).
+        toggle:SetPoint("RIGHT", close, "LEFT", toggle.red and 0 or 2, 0)
+        toggle:SetFrameLevel(close:GetFrameLevel())
+    else
+        toggle:SetPoint("TOPRIGHT", -22, 1)
+        toggle:SetFrameLevel(frame:GetFrameLevel() + 510)
+    end
+
+    if toggle.red then
+        toggle:SetHighlightAtlas("RedButton-Highlight", "ADD")
+    else
+        CreateSquareArt(toggle)
+    end
 
     toggle:SetScript("OnClick", function(self)
         if PlaySound and SOUNDKIT then
