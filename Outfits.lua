@@ -1,7 +1,8 @@
 -- BetterTransmog: Outfits window
 -- A small window, usable anywhere, to switch between your saved transmog outfits (no transmogrifier
--- needed): left-click = wear (again = take it off), drag = reorder the list (the order is saved per
--- character), drag out of the list = put it on an action bar.
+-- needed). With the preview open: click = preview, click again = wear. Preview closed: click = wear
+-- (again = take it off). Drag = reorder the list (the order is saved per character), drag out of the
+-- list = put it on an action bar.
 --
 -- Changing the displayed outfit is protected (ChangeDisplayedOutfit / ChangeToOutfit cast the outfit
 -- spell), so each row is a SecureActionButton using Blizzard's own "outfit" action (the one /outfit
@@ -10,7 +11,7 @@
 -- still can) and reopens after. It is also disabled while an encounter restriction is active.
 -- It never opens Blizzard's transmog window (that is what caused v2's taint errors).
 -- The right side is a collapsible outfit preview (OutfitPreview.lua): the arrow in the title bar opens
--- it, the window grows to the right; while open, pointing at a row shows that outfit.
+-- it, the window grows to the right; while open, clicking a row shows that outfit.
 -- Nothing is built until the window first opens; it only listens to events while shown (plus the
 -- combat start/end events, once built).
 
@@ -94,7 +95,12 @@ local function Row_OnEnter(row)
         GameTooltip:SetText(row.Name:GetText() or "")
     end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("|cffffd200Left-click|r  wear", 1, 1, 1)
+    if Preview.IsOpen() then
+        GameTooltip:AddLine("|cffffd200Click|r  preview", 1, 1, 1)
+        GameTooltip:AddLine("|cffffd200Click again|r  wear", 1, 1, 1)
+    else
+        GameTooltip:AddLine("|cffffd200Click|r  wear", 1, 1, 1)
+    end
     if row.isEquipped then
         GameTooltip:AddLine("|cffffd200Drag|r  put on an action bar", 1, 1, 1)
     else
@@ -105,25 +111,34 @@ local function Row_OnEnter(row)
         GameTooltip:AddLine("|cffffd200Shift-click|r  link in chat", 1, 1, 1)
     end
     GameTooltip:Show()
-    Preview.Hover(RowPreviewID(row))
 end
 
 local function Row_OnLeave()
     GameTooltip_Hide()
-    Preview.CancelHover()
 end
 
--- Shift-click links the outfit in chat. The rows' "shift-type1" is Blizzard's no-op value, so the
--- secure click does nothing then; PostClick (not OnClick) runs after it, as our own code.
+-- PostClick (not OnClick) runs after the secure click, as our own code.
+-- Shift-click links the outfit in chat: the rows' "shift-type1" is Blizzard's no-op value, so the
+-- secure click did nothing.
+-- Plain click with the preview open, on an outfit it doesn't show yet: show it. That row's "type1" was
+-- the no-op (see UpdateClickActions), so the secure click did nothing either; showing it arms the row,
+-- so the next click wears it.
 local function Row_PostClick(row, button)
-    if button ~= "LeftButton" or not IsShiftKeyDown() then return end
-    local link, reason = Preview.GetLink(RowPreviewID(row))
-    if link then
-        ns.InsertChatLink(link)
-    elseif reason == "transmog" then
-        ns.Print("Close the transmog window to link outfits from here.")
-    else
-        ns.Print("Could not make a link for this outfit.")
+    if button ~= "LeftButton" then return end
+    local id = RowPreviewID(row)
+    if IsShiftKeyDown() then
+        local link, reason = Preview.GetLink(id)
+        if link then
+            ns.InsertChatLink(link)
+        elseif reason == "transmog" then
+            ns.Print("Close the transmog window to link outfits from here.")
+        else
+            ns.Print("Could not make a link for this outfit.")
+        end
+        return
+    end
+    if Preview.IsOpen() and id ~= nil and Preview.GetPreviewedID() ~= id then
+        Preview.Select(id)
     end
 end
 
@@ -326,6 +341,42 @@ local function SelectedID()
     return O.GetActiveOutfitID()
 end
 
+local NOOP = ATTRIBUTE_NOOP or ""
+
+-- Which rows wear their outfit on a click ("type1" = Blizzard's outfit action; else the no-op, and
+-- Row_PostClick previews instead).
+-- Preview closed: every row, one click wears (again on the worn one takes it off, like Blizzard's icons).
+-- Preview open: only the previewed row, so the first click previews and the second wears; not when you
+-- wear it already (the preview opens on what you wear: a click there must not take it off by surprise).
+-- Attributes of secure buttons: out of combat only (the window is closed in combat anyway).
+local function UpdateClickActions(selectedID)
+    if InCombatLockdown() then return end
+    local O = C_TransmogOutfitInfo
+    local open = Preview.IsOpen()
+    local gearDisplayed = O.IsEquippedGearOutfitDisplayed()
+    local wornID = not gearDisplayed and O.GetActiveOutfitID() or nil
+    -- Already showing your gear: clicking it again would do nothing.
+    local gearArmed = not gearDisplayed and (not open or selectedID == Preview.EQUIPPED)
+    equippedRow:SetAttribute("type1", gearArmed and "outfit" or NOOP)
+    for _, row in ipairs(rows) do
+        local id = row.outfitID
+        local armed = id ~= nil and (not open or (id == selectedID and id ~= wornID))
+        row:SetAttribute("type1", armed and "outfit" or NOOP)
+    end
+end
+
+local function UpdateStatus()
+    if Compat.IsRestricted() then
+        frame.Status:SetText("|cffff6060Not available right now (encounter).|r")
+    elseif Preview.IsOpen() then
+        frame.Status:SetText("Click preview · Again wear · Drag reorder")
+    else
+        frame.Status:SetText("Click wear · Drag reorder")
+    end
+end
+
+-- Selection marks, click actions and the status line. Called on every refresh and whenever the
+-- preview changes outfit or opens/closes.
 local function UpdateSelection()
     if not equippedRow then return end
     local id = SelectedID()
@@ -333,6 +384,8 @@ local function UpdateSelection()
     for _, row in ipairs(rows) do
         SetSelected(row, id ~= nil and id ~= Preview.EQUIPPED and row:IsShown() and row.outfitID == id)
     end
+    UpdateClickActions(id)
+    UpdateStatus()
 end
 
 local function UpdateCooldowns()
@@ -360,8 +413,6 @@ local function Refresh()
     local activeID = OutfitInfo.GetActiveOutfitID()
 
     local gearDisplayed = OutfitInfo.IsEquippedGearOutfitDisplayed()
-    -- Already showing your gear: clicking it again would do nothing.
-    equippedRow:SetAttribute("type1", not gearDisplayed and "outfit" or nil)
     SetState(equippedRow, gearDisplayed, OutfitInfo.IsEquippedGearOutfitLocked(),
         not restricted and not inEvent)
 
@@ -376,7 +427,7 @@ local function Refresh()
             row = CreateRow(content, true)
             row:SetPoint("TOPLEFT", 0, y)
             row:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, y)
-            row:SetAttribute("type1", "outfit")
+            -- "type1" is set by UpdateClickActions.
             row:SetAttribute("action", "toggle") -- wearing it already: takes it off, like Blizzard's icons
             rows[i] = row
         end
@@ -397,11 +448,6 @@ local function Refresh()
     content:SetHeight(#outfits > 0 and LIST_PAD + #outfits * ROW_PITCH or 1)
     frame.Empty:SetShown(#outfits == 0)
 
-    if restricted then
-        frame.Status:SetText("|cffff6060Not available right now (encounter).|r")
-    else
-        frame.Status:SetText("Left-click wear · Drag to reorder")
-    end
     UpdateCooldowns()
     UpdateSelection()
 end
@@ -487,7 +533,6 @@ end
 
 function StartReorder(row)
     GameTooltip_Hide()
-    Preview.CancelHover()
     drag = { outfitID = row.outfitID }
     row:SetAlpha(DRAG_ALPHA)
     local ghost = frame.DragGhost
