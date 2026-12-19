@@ -7,7 +7,8 @@
 - **Icon to wear, name to preview.** In the Outfits window, click an outfit's **name** to see it on your character, and click its **icon** to put it on, just like in Blizzard's transmog window. Pointing at an outfit no longer changes the preview.
 - The Outfits window looks like the outfit list in Blizzard's transmog window: the same outfit cards, icons, dividers and **Show Currently Equipped Gear** row.
 - The Outfits window's scroll bar is slimmer and only shows up when your outfits don't all fit.
-- **Open and close the preview** with the eye button next to the close button. The preview is now open the first time you use the Outfits window, and clicking an outfit's name opens it too.
+- **Hide and show the outfit list** in the transmog window with the red button in the top-left corner of the character preview, styled like the close button.
+- **Open and close the preview** with the expand/collapse button next to the close button. The preview is now open the first time you use the Outfits window, and clicking an outfit's name opens it too.
 
 ### Fixed
 
