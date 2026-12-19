@@ -6,6 +6,10 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
+		{ version = "v3.3.2", date = "2026-12-19", blocks = {
+			{ "h", "Fixed" },
+			{ "li", 1, "|cffffd100Outfit preview shows the right outfit the first time, for real this time.|r v3.3.1 didn't fully fix it: the game sends an outfit's pieces a moment after you pick it, and the preview now updates when they arrive." },
+		} },
 		{ version = "v3.3.1", date = "2026-12-19", blocks = {
 			{ "h", "Fixed" },
 			{ "li", 1, "|cffffd100Outfit preview shows the right outfit the first time.|r Previewing an outfit whose pieces the game hadn't loaded yet could show a mix of it and the outfit you looked at before. Those pieces now appear as soon as they load." },
