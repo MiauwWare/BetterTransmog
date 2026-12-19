@@ -1,5 +1,11 @@
 # BetterTransmog
 
+## v3.3.2 (2026-12-19)
+
+### Fixed
+
+- **Outfit preview shows the right outfit the first time, for real this time.** v3.3.1 didn't fully fix it: the game sends an outfit's pieces a moment after you pick it, and the preview now updates when they arrive.
+
 ## v3.3.1 (2026-12-19)
 
 ### Fixed
