@@ -13,7 +13,7 @@ function ns.GetChangelogData()
 			{ "li", 1, "The Outfits window's scroll bar is slimmer and only shows up when your outfits don't all fit." },
 			{ "li", 1, "|cffffd100Open and close the preview|r with the eye button next to the close button. The preview is now open the first time you use the Outfits window, and clicking an outfit's name opens it too." },
 			{ "h", "Fixed" },
-			{ "li", 1, "The Outfits window's tooltips no longer say |cffffd100Right Click to toggle lock appearance|r. Addons can't lock outfits, so right-clicking there never did anything. To lock an outfit, right-click it in your spellbook, on your action bars or in the transmog window. Reported by BlueDragon515, thank you!" },
+			{ "li", 1, "|cffffd100Lock outfits from the Outfits window|r: right-click an outfit's icon to lock or unlock its appearance, so Situations won't replace it, just like on your action bars. Works anywhere, no transmogrifier needed. Reported by BlueDragon515, thank you!" },
 		} },
 		{ version = "v3.2.1", date = "2026-12-15", blocks = {
 			{ "h", "Fixed" },

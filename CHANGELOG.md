@@ -11,7 +11,7 @@
 
 ### Fixed
 
-- The Outfits window's tooltips no longer say **Right Click to toggle lock appearance**. Addons can't lock outfits, so right-clicking there never did anything. To lock an outfit, right-click it in your spellbook, on your action bars or in the transmog window. Reported by BlueDragon515, thank you!
+- **Lock outfits from the Outfits window**: right-click an outfit's icon to lock or unlock its appearance, so Situations won't replace it, just like on your action bars. Works anywhere, no transmogrifier needed. Reported by BlueDragon515, thank you!
 
 ## v3.2.1 (2026-12-15)
 
