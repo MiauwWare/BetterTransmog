@@ -1,6 +1,6 @@
 # BetterTransmog
 
-## Unreleased
+## v3.3.0 (2026-12-19)
 
 ### Improved
 
