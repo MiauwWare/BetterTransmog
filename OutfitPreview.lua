@@ -132,17 +132,32 @@ local function LoadCharacter()
     actor:SetModelByUnit("player", false, true, false, nativeForm)
 end
 
+-- The look still waiting for item data (see Dress), re-applied on TRANSMOG_COLLECTION_ITEM_UPDATE.
+local pendingLook
+
+-- SetItemTransmogInfo refuses an appearance whose item isn't in the client's cache yet: it returns
+-- Enum.ItemTryOnReason.DataPending, starts loading it and leaves the slot as it was (i.e. showing the
+-- previous outfit's piece). So such a slot is undressed for now and the whole look is put on again
+-- when the data arrives (Blizzard's DressUp custom set panel does the same).
 local function Dress(look)
     local actor = GetActor()
     if not actor then return end
+    local Reason = Enum.ItemTryOnReason
+    local DATA_PENDING = Reason and Reason.DataPending or 3
+    local waiting = false
     for _, invSlot in ipairs(SLOTS) do
         local entry = look[invSlot]
         if entry then
-            pcall(actor.SetItemTransmogInfo, actor, entry.info, not entry.noSlot and invSlot or nil)
+            local ok, result = pcall(actor.SetItemTransmogInfo, actor, entry.info, not entry.noSlot and invSlot or nil)
+            if ok and result == DATA_PENDING then
+                waiting = true
+                actor:UndressSlot(invSlot)
+            end
         else
             actor:UndressSlot(invSlot)
         end
     end
+    pendingLook = waiting and look or nil
 end
 
 local function SetMessage(text)
@@ -190,6 +205,7 @@ local HINT_GEAR = "Click its icon in the list to show your gear."
 local function Show(outfitID)
     if not (area and scene) then return end
     previewID = outfitID
+    pendingLook = nil -- a look still loading for the previous outfit must not come back
     if onChanged then onChanged() end
     local O = C_TransmogOutfitInfo
     if outfitID == nil then
@@ -233,6 +249,11 @@ local function OnEvent(_, event, arg)
         -- The transmog window closed: it no longer owns the viewed outfit. Look once it is hidden.
         local types = Enum.PlayerInteractionType
         if types and arg == types.Transmogrifier then C_Timer.After(0, Reread) end
+        return
+    end
+    if event == "TRANSMOG_COLLECTION_ITEM_UPDATE" then
+        -- Item data arrived: finish dressing the shown look (no need to read the outfit again).
+        if pendingLook then Dress(pendingLook) end
         return
     end
     if event == "PLAYER_EQUIPMENT_CHANGED" or event == "UNIT_MODEL_CHANGED" then LoadCharacter() end
@@ -329,6 +350,7 @@ local function CreateArea()
         a:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
         a:RegisterUnitEvent("UNIT_MODEL_CHANGED", "player")
         a:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
+        a:RegisterEvent("TRANSMOG_COLLECTION_ITEM_UPDATE")
         scene:TransitionToModelSceneID(MODEL_SCENE_ID, CAMERA_TRANSITION_TYPE_IMMEDIATE,
             CAMERA_MODIFICATION_TYPE_DISCARD, true)
         LoadCharacter()
@@ -336,6 +358,7 @@ local function CreateArea()
     end)
     area:SetScript("OnHide", function(a)
         a:UnregisterAllEvents()
+        pendingLook = nil -- OnShow reads and dresses again
     end)
 end
 
