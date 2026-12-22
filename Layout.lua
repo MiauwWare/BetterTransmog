@@ -486,10 +486,38 @@ local function ApplyAnchors()
     end
 end
 
+---------------------------------------------------------------------------
+-- Help button: hidden during a session
+---------------------------------------------------------------------------
+-- Blizzard's help overlay (HelpPlateButton, top left over the portrait) highlights fixed boxes for
+-- the stock 1618 x 861 layout, so it points at the wrong panels once the window is resized, the
+-- preview width changes or the outfit list is collapsed. Its button also overlaps the collapse
+-- button. Hidden for the session (closing the overlay if open); shown again on revert.
+
+local helpButtonWasShown = false
+
+local function HideHelp(f)
+    local button = f.HelpPlateButton
+    if not button then return end
+    local info = f.HELP_PLATE_INFO
+    if info and HelpPlate and HelpPlate.IsShowingHelpInfo and HelpPlate.IsShowingHelpInfo(info) then
+        HelpPlate.Hide()
+    end
+    helpButtonWasShown = button:IsShown()
+    button:Hide()
+end
+
+local function RestoreHelp(f)
+    local button = f.HelpPlateButton
+    if button and helpButtonWasShown then button:Show() end
+    helpButtonWasShown = false
+end
+
 function Layout.Apply(f)
     frame = f
     if not (f.OutfitCollection and f.CharacterPreview and f.WardrobeCollection) then return end
     CaptureAll(Regions(f))
+    HideHelp(f)
     local background = f.CharacterPreview.Background
     if background and backgroundAtlas == nil then backgroundAtlas = background.GetAtlas and background:GetAtlas() or false end
     applied = true
@@ -512,6 +540,7 @@ function Layout.Revert(f)
     end
     RestoreAll(Regions(f))
     RestoreViews()
+    RestoreHelp(f)
 end
 
 -- A setting changed (outfit list collapsed, preview width).
