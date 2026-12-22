@@ -1,5 +1,11 @@
 # BetterTransmog
 
+## v3.3.3 (2026-12-22)
+
+### Fixed
+
+- **No more help button in the way.** While the transmog window is enhanced, Blizzard's help button (top left) is hidden. It covered the button that shows the outfit list again, and its help overlay pointed at the wrong places once the window was resized. It's back when you turn off "Enhance the transmog window".
+
 ## v3.3.2 (2026-12-19)
 
 ### Fixed
