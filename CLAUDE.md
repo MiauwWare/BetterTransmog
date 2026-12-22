@@ -125,6 +125,10 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
   CharacterPreview to OutfitCollection's right edge (or the window's left edge when collapsed), width
   from the setting; WardrobeCollection from the preview's TOPRIGHT to the window's BOTTOMRIGHT (-2,2);
   TabContent TOPLEFT (0,-35) + BOTTOMRIGHT (0,2); its Background (±4) and Border (-11,12)/(6,-6).
+- Blizzard's `HelpPlateButton` (TOPLEFT (38,19), over the portrait) is hidden during a session and
+  its overlay closed if open (`HelpPlate.Hide()`); shown again on revert only if it was shown. Its
+  `HELP_PLATE_INFO` boxes are fixed to the stock 1618×861 layout (wrong once resized) and the button
+  overlaps the collapse button at (62,-3). Don't rebuild the overlay: that means writing Blizzard's table.
 - The preview background atlas is cropped with `SetTexCoord` (cover, keep the bottom) instead of stretched.
 - Grid reflow: `SplitElementsIntoViewData` is post-hooked per paged grid to record the view size and a
   columns×rows signature at each split. On TabContent size change / tab switch / grid OnShow (coalesced
