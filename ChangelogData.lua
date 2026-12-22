@@ -6,6 +6,10 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
+		{ version = "v3.3.3", date = "2026-12-22", blocks = {
+			{ "h", "Fixed" },
+			{ "li", 1, "|cffffd100No more help button in the way.|r While the transmog window is enhanced, Blizzard's help button (top left) is hidden. It covered the button that shows the outfit list again, and its help overlay pointed at the wrong places once the window was resized. It's back when you turn off \"Enhance the transmog window\"." },
+		} },
 		{ version = "v3.3.2", date = "2026-12-19", blocks = {
 			{ "h", "Fixed" },
 			{ "li", 1, "|cffffd100Outfit preview shows the right outfit the first time, for real this time.|r v3.3.1 didn't fully fix it: the game sends an outfit's pieces a moment after you pick it, and the preview now updates when they arrive." },
