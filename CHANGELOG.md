@@ -1,5 +1,12 @@
 # BetterTransmog
 
+## Unreleased
+
+### New
+
+- **Search for outfit icons.** The window where you name an outfit and pick its icon now has a search box: type a word like `sword` or `helm fire` and only matching icons are left. Icon names are in English.
+- **Quick icon filters** next to it: "This outfit" shows just the icons of the outfit you are looking at, "Items" and "Spells" narrow down the rest. You can turn both off with "Search outfit icons" in the settings.
+
 ## v3.3.4 (2026-12-24)
 
 ### Fixed

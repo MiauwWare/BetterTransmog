@@ -112,6 +112,11 @@ local function BuildSettings()
         Proxy("linkButton", Settings.VarType.Boolean, "Link outfit button", ns.UpdateLinkButton),
         "A button on the character preview that puts a link to the outfit you are looking at into chat.")
 
+    Settings.CreateCheckbox(category,
+        Proxy("iconSearch", Settings.VarType.Boolean, "Search outfit icons"),
+        "Adds a search box and quick filters (This outfit, Items, Spells) where you pick an outfit's name and "
+        .. "icon. Used the next time you open it.")
+
     Button("Reset window size and position", "Reset", function() ns.ResetWindow() end,
         "Forget the saved size and position of the transmog window. Also: /btm reset")
 

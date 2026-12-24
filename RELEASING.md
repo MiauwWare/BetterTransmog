@@ -66,7 +66,8 @@ git merge <feature-branch>
 
 Test on **both** clients: `_forever_/Interface/AddOns/BetterTransmog` and `_retail_/Interface/AddOns/BetterTransmog`
 (copy the folder, or link it: `mklink /J` from an admin prompt). `/btm help` prints which client the
-addon thinks it is on. `/reload`, and check at least:
+addon thinks it is on. `BetterTransmog_Icons` must sit next to it as its own folder, like in the release
+zip (`mklink /J AddOns\BetterTransmog_Icons AddOns\BetterTransmog\BetterTransmog_Icons`). `/reload`, and check at least:
 
 - [ ] No Lua errors on login or `/reload` (turn on `/console scriptErrors 1`).
 - [ ] At a transmogrifier: drag the title bar to move the window, drag the bottom-right corner to
@@ -80,6 +81,9 @@ addon thinks it is on. `/reload`, and check at least:
 - [ ] Resizing from tall to short: the last row of the grid never overlaps the page buttons.
 - [ ] Collapse/expand the outfit list (red button at the top-left of the preview); the Situations tab still fits.
 - [ ] Extended zoom: the mouse wheel zooms further in and out. Link outfit puts a link in chat.
+- [ ] Outfit name/icon popup (New outfit, and Edit on an existing one): search and the All / This outfit /
+      Items / Spells filters work, the picked icon is the one that is saved, Escape in the search box only
+      clears it. `/dump C_AddOns.IsAddOnLoaded("BetterTransmog_Icons")` is false until the first search.
 - [ ] Settings cog in the title bar opens the settings without closing the transmog window.
 - [ ] Turn "Enhance the transmog window" off and on while it is open: it switches between Blizzard's
       layout and ours without errors.
@@ -209,7 +213,8 @@ One TOC, one zip. `BetterTransmog.toc` lists every client it supports on one lin
 /dump select(4, GetBuildInfo())
 ```
 
-Add it to the line (keep the previous one while a patch rolls out, or for a live PTR), test on that client,
+Add it to the line in `BetterTransmog.toc` **and** `BetterTransmog_Icons/BetterTransmog_Icons.toc` (they must
+match; the workflow checks it). If the patch added icons, run `python tools/make_iconnames.py`. (Keep the previous one while a patch rolls out, or for a live PTR.) Test on that client
 and release a patch version. Remove numbers that are no longer live.
 
 Client-specific code lives only in `Compat.lua` (see AGENTS.md > Multi-client design).

@@ -18,6 +18,7 @@ Core.lua
 Window.lua
 Layout.lua
 Extras.lua
+IconPicker.lua
 Integrations.lua
 OutfitPreview.lua
 Outfits.lua
