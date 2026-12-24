@@ -6,6 +6,10 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
+		{ version = "Unreleased", date = nil, blocks = {
+			{ "h", "New" },
+			{ "li", 1, "|cffffd100Jump to a page.|r In the transmog window, click the page number under the grid, type a page and press Enter. New buttons next to the arrows take you to the first and last page. Works on the Items, Sets and Custom Sets tabs. If you use BetterWardrobe, tabs with their own page box keep it." },
+		} },
 		{ version = "v3.3.4", date = "2026-12-24", blocks = {
 			{ "h", "Fixed" },
 			{ "li", 1, "|cffffd100Plumber no longer brings the help button back.|r Plumber's \"Outfit Collection: Quick Access\" feature undid parts of the enhanced transmog window each time it opened, so the help button covered the button that shows the outfit list again. BetterTransmog now turns that feature off, tells you in chat, and locks it in Plumber's settings while \"Enhance the transmog window\" is on. The Outfits window (|cff8fd3ff/btm|r) does the same job: switch outfits anywhere. Reported by Velouria7, thank you!" },

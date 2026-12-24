@@ -19,6 +19,8 @@ Made with love by Miauwware (pookie).
 - **Character preview width**: drag the preview's right edge to make the model narrower for a bigger
   grid, or wider to see more detail (or use the slider in the settings).
 - **Hide the outfit list** with the arrow on the left of the character preview.
+- **Jump to a page**: click the page number under the grid and type one, or use the first and last page
+  buttons.
 - **Extended zoom**: zoom the character preview further in and out.
 - **Link outfit**: put a link to the outfit you are working on into chat.
 - **Settings** button in the title bar.
