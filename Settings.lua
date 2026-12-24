@@ -113,12 +113,43 @@ local function BuildSettings()
         "A button on the character preview that puts a link to the outfit you are looking at into chat.")
 
     Settings.CreateCheckbox(category,
+        Proxy("iconSearch", Settings.VarType.Boolean, "Search outfit icons"),
+        "Adds a search box, quick filters and categories where you pick an outfit's name and icon, and shows an "
+        .. "icon's name when you hover over it. Used the next time you open it.")
+
+    local function UpdateMissing() if ns.Missing then ns.Missing.Update() end end
+    Settings.CreateCheckbox(category,
+        Proxy("showMissingItems", Settings.VarType.Boolean, "Show missing appearances", UpdateMissing),
+        "Items tab: also list the appearances you have not collected, dimmed, after your own. Click one to preview "
+        .. "it on your character; it is never added to your outfit.\n\nAlso in the tab's Filter menu.")
+
+    Settings.CreateCheckbox(category,
+        Proxy("showMissingSets", Settings.VarType.Boolean, "Show missing sets", UpdateMissing),
+        "Sets tab: also list the sets you have no pieces of yet, dimmed, after your own. Click one to preview "
+        .. "it on your character; it is never added to your outfit.\n\nAlso in the tab's Filter menu.")
+
+    Settings.CreateCheckbox(category,
+        Proxy("collectedCounts", Settings.VarType.Boolean, "Show collected counts",
+            function() if ns.Missing then ns.Missing.UpdateCounts() end end),
+        "Show how much you have collected: \"Head: 42 / 310 collected\" on the Items tab, and \"3/8\" on each "
+        .. "card of the Sets and Custom Sets tabs.")
+
+    Settings.CreateCheckbox(category,
         Proxy("colorSearch", Settings.VarType.Boolean, "Color search", ns.UpdateColorSearch),
         "A color button next to the filter of the Items and Sets tabs: show only appearances of a color, or ones "
         .. "that match your outfit. Also adds \"Find similar colors\" to the right-click menu of appearances and sets.")
 
     Button("Reset window size and position", "Reset", function() ns.ResetWindow() end,
         "Forget the saved size and position of the transmog window. Also: /btm reset")
+
+    -- Other players -----------------------------------------------------------
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Other players"))
+
+    Settings.CreateCheckbox(category,
+        Proxy("copyTransmog", Settings.VarType.Boolean, "Copy transmog buttons", ns.UpdateCopyButton),
+        "Adds \"Copy transmog\" to the right-click menu of other players and to the inspect window. It shows their "
+        .. "look on your character in the dressing room, where you can save it as a custom set.\n\n"
+        .. "/btm copy does the same for your target, also when this is off.")
 
     -- Outfits -----------------------------------------------------------------
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Outfits"))

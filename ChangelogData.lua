@@ -8,6 +8,14 @@ function ns.GetChangelogData()
 	return {
 		{ version = "Unreleased", date = nil, blocks = {
 			{ "h", "New" },
+			{ "li", 1, "|cffffd100Jump to a page.|r In the transmog window, click the page number under the grid, type a page and press Enter. New buttons next to the arrows take you to the first and last page. Works on the Items, Sets and Custom Sets tabs. If you use BetterWardrobe, tabs with their own page box keep it." },
+			{ "li", 1, "|cffffd100Copy another player's transmog.|r Right-click a player and choose |cffffd100Copy transmog|r, use the new button on the inspect window, or target someone and type |cff8fd3ff/btm copy|r (works in macros). Their look opens on your own character in the dressing room, where you can save it as a custom set. You need to be close enough to inspect them, and out of combat. The menu entry and the button can be turned off in the settings." },
+			{ "li", 1, "|cffffd100Search for outfit icons.|r The window where you name an outfit and pick its icon now has a search box: type a word like |cff8fd3ffsword|r or |cff8fd3ffhelm fire|r and only matching icons are left. It knows similar words too: |cff8fd3ffdagger|r also finds knives, |cff8fd3ffcloak|r finds capes. Icon names are in English." },
+			{ "li", 1, "|cffffd100Icon categories|r next to it: \"This outfit\" shows just the icons of the outfit you are looking at, and the \"Items\" and \"Spells\" menus let you browse swords, shoulders, mounts, fire spells, classes and more." },
+			{ "li", 1, "|cffffd100Icon names:|r hover over an icon to see its name, so you know what to search for to find similar ones." },
+			{ "li", 1, "You can turn all of this off with \"Search outfit icons\" in the settings." },
+			{ "li", 1, "|cffffd100Show missing appearances and sets.|r Tick \"Show missing\" in the Filter menu (called Sources on WoW Forever's Items tab) of the Items or Sets tab to also see what you have not collected yet, dimmed, after your own. Hover one to see where it comes from, click it to preview it on your character. It is never added to your outfit. Off by default. WoW Forever hides most missing appearances from addons, so there BetterTransmog brings its own list. A few items the game itself can't show yet are left out." },
+			{ "li", 1, "|cffffd100Collected counts.|r The Items tab shows how much you have of the current slot (\"Head: 42 / 310 collected\"; on WoW Forever for the armor type you are looking at), and every card in the Sets and Custom Sets tabs shows its own count (\"3/8\"). Can be turned off in the settings." },
 			{ "li", 1, "|cffffd100Search by color|r in the Items and Sets tabs. The new color button next to the filter shows only appearances of the color you pick:" },
 			{ "li", 2, "|cffffd100Swatches|r: 14 colors, one click each." },
 			{ "li", 2, "|cffffd100Match my outfit|r: finds what goes with the colors of the outfit in the character preview." },

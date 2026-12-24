@@ -1,0 +1,11 @@
+## Interface: 120107, 16001
+## Title: BetterTransmog |cff999999(icon names)|r
+## Notes: The icon names BetterTransmog searches in the outfit icon picker. Loaded only when you search. Made with love by Miauwware (pookie).
+## Author: Miauwware (pookie)
+## Version: @project-version@
+## IconTexture: Interface\AddOns\BetterTransmog\media\logo
+## Group: BetterTransmog
+## LoadOnDemand: 1
+## Dependencies: BetterTransmog
+
+IconNames.lua
