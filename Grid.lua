@@ -13,7 +13,8 @@
 -- kind is "items" or "sets"; tab is Blizzard's ItemsFrame / SetsFrame. An element is what Blizzard
 -- puts in the grid: items { templateKey, appearanceInfo, collectionFrame }, sets { templateKey, set,
 -- sourceData, collectionFrame }. Never change Blizzard's elements; make new tables. Filters also
--- run on the extra elements of other features.
+-- run on the extra elements of other features. An extra element may carry element.real: what filters get
+-- to see instead, when the element itself must hold something else for Blizzard's own code.
 --
 -- TAINT: post-hooks only, and no fields written on Blizzard frames. The one Blizzard method called is
 -- the grid's own SetDataProvider (plus SetCurrentPage to keep the page), only while a feature is active.
@@ -44,6 +45,7 @@ local function BaseElements(provider)
 end
 
 local function Keep(element, grid)
+    element = element.real or element
     for i = 1, #order do
         local f = features[order[i]]
         if f.active and f.filter and not f.filter(element, grid.kind, grid.tab) then return false end
