@@ -6,6 +6,10 @@
 
 - **Jump to a page.** In the transmog window, click the page number under the grid, type a page and press Enter. New buttons next to the arrows take you to the first and last page. Works on the Items, Sets and Custom Sets tabs. If you use BetterWardrobe, tabs with their own page box keep it.
 - **Copy another player's transmog.** Right-click a player and choose **Copy transmog**, use the new button on the inspect window, or target someone and type `/btm copy` (works in macros). Their look opens on your own character in the dressing room, where you can save it as a custom set. You need to be close enough to inspect them, and out of combat. The menu entry and the button can be turned off in the settings.
+- **Search for outfit icons.** The window where you name an outfit and pick its icon now has a search box: type a word like `sword` or `helm fire` and only matching icons are left. It knows similar words too: `dagger` also finds knives, `cloak` finds capes. Icon names are in English.
+- **Icon categories** next to it: "This outfit" shows just the icons of the outfit you are looking at, and the "Items" and "Spells" menus let you browse swords, shoulders, mounts, fire spells, classes and more.
+- **Icon names:** hover over an icon to see its name, so you know what to search for to find similar ones.
+- You can turn all of this off with "Search outfit icons" in the settings.
 
 ## v3.3.4 (2026-12-24)
 

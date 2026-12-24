@@ -22,6 +22,7 @@ ns.DEFAULTS = {
     extendedZoom = true,      -- zoom the character preview further in and out
     linkButton = true,        -- "Link outfit" button on the character preview
     copyTransmog = true,      -- "Copy transmog" in players' right-click menus and on the inspect window
+    iconSearch = true,        -- search box and quick filters in the outfit name/icon popup
     showMinimap = true,       -- minimap button (left-click: Outfits, right-click: settings)
     minimapAngle = 225,       -- degrees around the minimap
     showWhatsNew = false,     -- opt-in: open the What's new window once after an update (else a chat line)
