@@ -83,6 +83,15 @@ function Compat.CanLinkOutfits()
 end
 
 ---------------------------------------------------------------------------
+-- Gamepad interface
+---------------------------------------------------------------------------
+
+-- Is Blizzard's gamepad interface on? Retail then draws and places the transmog page controls differently.
+function Compat.IsGamepadUI()
+    return InputUtil ~= nil and InputUtil.IsGamepadUIEnabled ~= nil and InputUtil.IsGamepadUIEnabled() or false
+end
+
+---------------------------------------------------------------------------
 -- Restrictions (combat / boss encounters)
 ---------------------------------------------------------------------------
 

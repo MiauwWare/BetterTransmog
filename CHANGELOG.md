@@ -1,5 +1,11 @@
 # BetterTransmog
 
+## Unreleased
+
+### New
+
+- **Jump to a page.** In the transmog window, click the page number under the grid, type a page and press Enter. New buttons next to the arrows take you to the first and last page. Works on the Items, Sets and Custom Sets tabs. If you use BetterWardrobe, tabs with their own page box keep it.
+
 ## v3.3.4 (2026-12-24)
 
 ### Fixed
