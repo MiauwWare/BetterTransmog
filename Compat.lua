@@ -27,9 +27,18 @@ Compat.flavor = Compat.isRetail and "Retail" or Compat.isForever and "Forever" o
 local C_AddOns = C_AddOns
 Compat.IsAddOnLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
 Compat.GetAddOnMetadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+-- Returns loaded, reason ("DISABLED", "MISSING", ...).
+Compat.LoadAddOn = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
 
 -- Blizzard's transmog window lives in this load-on-demand addon (TransmogFrame).
 Compat.TRANSMOG_ADDON = "Blizzard_Transmog"
+
+---------------------------------------------------------------------------
+-- Time
+---------------------------------------------------------------------------
+
+-- Seconds, with enough precision to limit the work done in one frame (GetTime only changes per frame).
+Compat.Now = GetTimePreciseSec or function() return debugprofilestop() / 1000 end
 
 ---------------------------------------------------------------------------
 -- Secret values (12.0+)
@@ -80,6 +89,22 @@ function Compat.CanLinkOutfits()
     end
     if DressUpFrameLinkingSupported then return DressUpFrameLinkingSupported() and true or false end
     return true
+end
+
+-- Copying another player's transmog (CopyTransmog.lua): inspect them, then Blizzard's dressing room.
+Compat.INSPECT_ADDON = "Blizzard_InspectUI" -- load-on-demand (InspectFrame)
+Compat.hasCopyTransmog = NotifyInspect ~= nil and CanInspect ~= nil
+    and C_TransmogCollection ~= nil and C_TransmogCollection.GetInspectItemTransmogInfoList ~= nil
+    and DressUpItemTransmogInfoList ~= nil
+    and Constants ~= nil and Constants.Transmog ~= nil and Constants.Transmog.NoTransmogID ~= nil
+
+---------------------------------------------------------------------------
+-- Gamepad interface
+---------------------------------------------------------------------------
+
+-- Is Blizzard's gamepad interface on? Retail then draws and places the transmog page controls differently.
+function Compat.IsGamepadUI()
+    return InputUtil ~= nil and InputUtil.IsGamepadUIEnabled ~= nil and InputUtil.IsGamepadUIEnabled() or false
 end
 
 ---------------------------------------------------------------------------

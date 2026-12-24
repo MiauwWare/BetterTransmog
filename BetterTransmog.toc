@@ -17,13 +17,19 @@ Compat.lua
 Core.lua
 Window.lua
 Layout.lua
+PageSelect.lua
 Grid.lua
+ForeverAppearances.lua [AllowLoadGameType camelot]
+Missing.lua
 ColorData.lua
 ColorSearch.lua
 Extras.lua
+IconWords.lua
+IconPicker.lua
 Integrations.lua
 OutfitPreview.lua
 Outfits.lua
+CopyTransmog.lua
 Minimap.lua
 ChangelogData.lua
 Changelog.lua

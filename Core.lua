@@ -21,6 +21,11 @@ ns.DEFAULTS = {
     outfitListCollapsed = false,
     extendedZoom = true,      -- zoom the character preview further in and out
     linkButton = true,        -- "Link outfit" button on the character preview
+    copyTransmog = true,      -- "Copy transmog" in players' right-click menus and on the inspect window
+    iconSearch = true,        -- search box and quick filters in the outfit name/icon popup
+    showMissingItems = false, -- Items tab: also list appearances you have not collected
+    showMissingSets = false,  -- Sets tab: also list sets you have no piece of
+    collectedCounts = true,   -- "42 / 310 collected" on the Items tab, "3/8" on set cards
     colorSearch = true,       -- color button in the Items and Sets tabs, "Find similar colors" in their menus
     colorCloseness = 5,       -- how close colors must match, 1 (loose) - 10 (slider in the color popup)
     showMinimap = true,       -- minimap button (left-click: Outfits, right-click: settings)
@@ -142,7 +147,8 @@ end)
 ---------------------------------------------------------------------------
 
 local function Help()
-    ns.Print("Commands: /btm [outfits] | settings | changelog | reset | help")
+    ns.Print("Commands: /btm [outfits] | copy | settings | changelog | reset | help")
+    ns.Print("/btm copy: see your target's transmog on your character, in the dressing room.")
     ns.Print(("Running on WoW %s (interface %d)."):format(ns.Compat.flavor, ns.Compat.interface))
 end
 
@@ -150,6 +156,8 @@ function ns.RunCommand(msg)
     local cmd = strlower(strtrim(msg or ""))
     if cmd == "" or cmd == "outfits" or cmd == "outfit" or cmd == "fits" then
         if ns.ToggleOutfits then ns.ToggleOutfits() end
+    elseif cmd == "copy" then
+        if ns.CopyTargetTransmog then ns.CopyTargetTransmog() end
     elseif cmd == "settings" or cmd == "options" or cmd == "config" then
         if ns.OpenSettings then ns.OpenSettings() end
     elseif cmd == "changelog" or cmd == "changes" or cmd == "whatsnew" or cmd == "news" then

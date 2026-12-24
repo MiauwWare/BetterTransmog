@@ -19,8 +19,15 @@ Made with love by Miauwware (pookie).
 - **Character preview width**: drag the preview's right edge to make the model narrower for a bigger
   grid, or wider to see more detail (or use the slider in the settings).
 - **Hide the outfit list** with the arrow on the left of the character preview.
+- **Jump to a page**: click the page number under the grid and type one, or use the first and last page
+  buttons.
 - **Extended zoom**: zoom the character preview further in and out.
+- **Show missing**: also list the appearances and sets you have not collected, dimmed, with where they
+  come from. Click one to preview it (Filter menu of the Items and Sets tabs, off by default).
+- **Collected counts**: "Head: 42 / 310 collected" on the Items tab, "3/8" on set cards.
 - **Link outfit**: put a link to the outfit you are working on into chat.
+- **Search outfit icons**: find an outfit's icon by name instead of scrolling through thousands, browse
+  categories like swords, shoulders or fire spells, or show only the icons of the outfit itself.
 - **Search by color**: the color button next to the filter finds appearances and sets by color, by an exact
   shade, or matching the outfit you are wearing in the preview. Right-click an appearance to find similar colors.
 - **Settings** button in the title bar.
@@ -38,11 +45,22 @@ Open it with a left-click on the minimap button, from the addons menu next to th
   Blizzard's transmog window.
 - Closes when combat starts and comes back after.
 
+### Copy a transmog
+
+See another player's look on your own character, in Blizzard's dressing room, and save it there as a custom set.
+
+- **Right-click** a player (portrait, party or raid frame, or a nearby player's name in chat) and choose **Copy transmog**.
+- **Copy transmog** button on the inspect window.
+- `/btm copy` for your target, also in macros.
+
+You need to be close enough to inspect the player, and out of combat.
+
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `/btm` or `/bettertransmog` | Open or close the Outfits window |
+| `/btm copy` | See your target's transmog on your character |
 | `/btm settings` | Open the settings |
 | `/btm changelog` | What's new |
 | `/btm reset` | Reset the transmog window's size and position |
