@@ -114,8 +114,8 @@ local function BuildSettings()
 
     Settings.CreateCheckbox(category,
         Proxy("iconSearch", Settings.VarType.Boolean, "Search outfit icons"),
-        "Adds a search box and quick filters (This outfit, Items, Spells) where you pick an outfit's name and "
-        .. "icon. Used the next time you open it.")
+        "Adds a search box, quick filters and categories where you pick an outfit's name and icon, and shows an "
+        .. "icon's name when you hover over it. Used the next time you open it.")
 
     Button("Reset window size and position", "Reset", function() ns.ResetWindow() end,
         "Forget the saved size and position of the transmog window. Also: /btm reset")

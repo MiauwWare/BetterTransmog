@@ -8,8 +8,10 @@ function ns.GetChangelogData()
 	return {
 		{ version = "Unreleased", date = nil, blocks = {
 			{ "h", "New" },
-			{ "li", 1, "|cffffd100Search for outfit icons.|r The window where you name an outfit and pick its icon now has a search box: type a word like |cff8fd3ffsword|r or |cff8fd3ffhelm fire|r and only matching icons are left. Icon names are in English." },
-			{ "li", 1, "|cffffd100Quick icon filters|r next to it: \"This outfit\" shows just the icons of the outfit you are looking at, \"Items\" and \"Spells\" narrow down the rest. You can turn both off with \"Search outfit icons\" in the settings." },
+			{ "li", 1, "|cffffd100Search for outfit icons.|r The window where you name an outfit and pick its icon now has a search box: type a word like |cff8fd3ffsword|r or |cff8fd3ffhelm fire|r and only matching icons are left. It knows similar words too: |cff8fd3ffdagger|r also finds knives, |cff8fd3ffcloak|r finds capes. Icon names are in English." },
+			{ "li", 1, "|cffffd100Icon categories|r next to it: \"This outfit\" shows just the icons of the outfit you are looking at, and the \"Items\" and \"Spells\" menus let you browse swords, shoulders, mounts, fire spells, classes and more." },
+			{ "li", 1, "|cffffd100Icon names:|r hover over an icon to see its name, so you know what to search for to find similar ones." },
+			{ "li", 1, "You can turn all of this off with \"Search outfit icons\" in the settings." },
 		} },
 		{ version = "v3.3.4", date = "2026-12-24", blocks = {
 			{ "h", "Fixed" },

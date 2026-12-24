@@ -83,7 +83,8 @@ zip (`mklink /J AddOns\BetterTransmog_Icons AddOns\BetterTransmog\BetterTransmog
 - [ ] Extended zoom: the mouse wheel zooms further in and out. Link outfit puts a link in chat.
 - [ ] Outfit name/icon popup (New outfit, and Edit on an existing one): search and the All / This outfit /
       Items / Spells filters work, the picked icon is the one that is saved, Escape in the search box only
-      clears it. `/dump C_AddOns.IsAddOnLoaded("BetterTransmog_Icons")` is false until the first search.
+      clears it. `dagger` also finds knives; the Items and Spells menus show categories; hovering an icon shows its
+      name. `/dump C_AddOns.IsAddOnLoaded("BetterTransmog_Icons")` is false until the first search, category or hover.
 - [ ] Settings cog in the title bar opens the settings without closing the transmog window.
 - [ ] Turn "Enhance the transmog window" off and on while it is open: it switches between Blizzard's
       layout and ours without errors.
