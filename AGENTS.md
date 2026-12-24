@@ -34,6 +34,10 @@ Author / credit: **Miauwware (pookie)** — "Made with love by Miauwware (pookie
    outfit on the action bars, see Taint). Closes at combat start, reopens after; disabled during encounter restrictions.
 6. Minimap button (left: Outfits, right: settings, Shift: what's new, drag: move) + Addon Compartment entry.
 7. **All settings are findable via the Options search box.**
+   **Show missing** ("Show missing" in Blizzard's Filter menus of the Items and Sets tabs, two settings, off by
+   default): uncollected appearances / sets with no pieces in the same grid, dimmed, after the collected ones.
+   Click = preview on the character only: **never pending, never costs money, never blocks applying**.
+   **Counts** (one setting, on): "Head: 42 / 310 collected" on the Items tab, "3/8" on Sets/Custom Sets cards.
 8. Works **together with BetterWardrobe** (no overlapping buttons, its tabs reflow too), Plumber and BlizzMove.
    Plumber's "Outfit Collection: Quick Access" is **locked off while "Enhance" is on** (it undoes our layout
    on every open): turned off with a chat line, greyed out in Plumber's settings with the reason.
@@ -91,6 +95,16 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
   filled (rows keep fixed anchors, only their contents/attributes change); the drag ghost and insertion
   line are non-secure frames nothing secure anchors to. Leaving the list column mid-drag calls
   `PickupOutfit` (drag to action bars). The window's OnHide (also at combat start) cancels the drag.
+- Missing appearances (Missing.lua): Blizzard's item card selects on click, and its arrow keys / "page to the
+  selected appearance" walk every grid element and may select `element.appearanceInfo` with any usable source,
+  **collected or not**. So our cards have their own template key (own pool, own click handler), and our item
+  elements put a stand-in (the last collected appearance) in `appearanceInfo` and the missing one in
+  `element.real`, which `ns.Grid` hands to filters. Keep both. The preview only calls methods of the character
+  preview's actor and restores it on `RefreshSlots`, on another choice, or when clicked again.
+- `C_TransmogCollection.SetUncollectedShown` is shared with the Collections window (Forever's turns it off):
+  set only while the Items tab shows missing ones, restored on hide/logout, never set from the collection or
+  search events it fires itself. On Forever it does return uncollected entries to addons (measured: Head 307
+  entries, 213 uncollected, `GetCategoryTotal` 307), but `GetAllSets()` returned one set only.
 - Secret values (12.0+): `C_Spell.GetSpellCooldown` can return secrets in combat. Check
   `Compat.IsSecret(v)` **before** testing, comparing or doing maths with such values.
 - Settings rows: custom row templates inherit no Blizzard row template/mixin and declare no XML scripts.
@@ -171,12 +185,13 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 
 | File | Responsibility |
 |---|---|
-| `BetterTransmog.toc` | Metadata, SavedVariables, supported clients, compartment functions, load order (Compat → Core → Window → Layout → Grid → Extras → Integrations → OutfitPreview → Outfits → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
+| `BetterTransmog.toc` | Metadata, SavedVariables, supported clients, compartment functions, load order (Compat → Core → Window → Layout → Grid → Missing → Extras → Integrations → OutfitPreview → Outfits → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
 | `Compat.lua` | Per-client differences (see Multi-client design), incl. `CreatePanelFrame` (modern `DefaultPanelFlatTemplate` window or classic fallback, used by every window; sets `TitleText`, `CloseButton` and the `inset*` margins). Loaded first; no events, no frames at load. |
 | `Core.lua` | DB defaults + v2 migration, event bus (`ns.RegisterEvent`), `ns.OnTransmogLoaded`, `ns.Print`, `ns.Clamp`, slash commands (`ns.RunCommand`), conditional `/rl`. |
 | `Window.lua` | Sessions, move/resize handles, bounds, position re-apply hooks, `ns.Window.Refresh/UpdateBounds/IsActive/IsSizing`, `ns.ResetWindow`. |
 | `Layout.lua` | Fluid anchors (apply/revert), preview width, background crop, outfit list collapse, grid reflow (`ns.Layout.Apply/Revert/Refresh/ScheduleReflow/MinWidth/DefaultWidth`). |
-| `Grid.lua` | Shared by features that change what the Items/Sets grids list (`ns.Grid.Register/SetActive/IsActive/Refresh`): post-hooks each grid's `SetDataProvider`, filters Blizzard's elements and/or appends new ones, keeps the page. Leaves the grid alone while no feature is active. |
+| `Grid.lua` | Shared by features that change what the Items/Sets grids list (`ns.Grid.Register/SetActive/IsActive/Refresh`): post-hooks each grid's `SetDataProvider`, filters Blizzard's elements and/or appends new ones (filters get `element.real` if an extra element has it), keeps the page. Leaves the grid alone while no feature is active. |
+| `Missing.lua` | "Show missing" on the Items/Sets tabs (`ns.Missing.Update`), preview on the character + its banner, tooltips with sources, collected counts (`ns.Missing.UpdateCounts`). |
 | `Extras.lua` | Extended zoom (`ns.HookExtendedZoom`, `ns.RefreshZoom`; keeps Blizzard's starting zoom distance, re-applied after the scene's reset button), Link outfit button (`ns.UpdateLinkButton`), title-bar settings cog. |
 | `Integrations.lua` | BlizzMove hand-off (once, `db.blizzMoveHandled`); Plumber lock (`ns.UpdatePlumberLock`): while "Enhance" is on, its `TransmogOutfitSelect` module is turned off in `PlumberDB` at `PLAYER_LOGIN` (chat line) and greyed out in its settings panel via the module's own `getOverrideState`/`descriptionFunc`; why BetterWardrobe needs no code. |
 | `OutfitPreview.lua` | Outfits window's collapsible preview (`ns.OutfitPreview`: `Attach/SetShown/IsOpen/Select/GetPreviewedID/GetLink`); a `PanningModelSceneMixinTemplate` scene with Blizzard's transmog scene 290, built on first open. Uses `ns.Layout.FitBackground` and `ns.HookExtendedZoom`. |
@@ -194,7 +209,7 @@ Shared state lives on the addon namespace `ns`; `_G.BetterTransmog` is a public 
 ## Saved data
 
 `BetterTransmogAccountDB` (account-wide):
-- Settings: `enhanceWindow`, `rememberPosition`, `previewWidth`, `extendedZoom`, `linkButton`, `showMinimap`, `showWhatsNew`.
+- Settings: `enhanceWindow`, `rememberPosition`, `previewWidth`, `extendedZoom`, `linkButton`, `showMissingItems`, `showMissingSets`, `collectedCounts`, `showMinimap`, `showWhatsNew`.
 - UI state (no settings row): `outfitListCollapsed`, `minimapAngle`, `window` (`left`, `top`, `width`,
   `height`), `outfitsWindow` (incl. `preview` = panel open; `nil` counts as open, only `false` keeps it closed), `outfitOrder` (`[UnitGUID("player")]` =
   list of outfitIDs; outfits not in it follow in Blizzard's order), `changelogWindow`, `lastSeenVersion`, `blizzMoveHandled`.

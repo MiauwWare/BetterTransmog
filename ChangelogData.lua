@@ -6,6 +6,11 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
+		{ version = "Unreleased", date = nil, blocks = {
+			{ "h", "New" },
+			{ "li", 1, "|cffffd100Show missing appearances and sets.|r Tick \"Show missing\" in the Filter menu of the Items or Sets tab to also see what you have not collected yet, dimmed, after your own. Hover one to see where it comes from, click it to preview it on your character. It is never added to your outfit. Off by default. (WoW Forever has hardly any sets, so there it's mostly about single items.)" },
+			{ "li", 1, "|cffffd100Collected counts.|r The Items tab shows how much you have of the current slot (\"Head: 42 / 310 collected\"), and every card in the Sets and Custom Sets tabs shows its own count (\"3/8\"). Can be turned off in the settings." },
+		} },
 		{ version = "v3.3.4", date = "2026-12-24", blocks = {
 			{ "h", "Fixed" },
 			{ "li", 1, "|cffffd100Plumber no longer brings the help button back.|r Plumber's \"Outfit Collection: Quick Access\" feature undid parts of the enhanced transmog window each time it opened, so the help button covered the button that shows the outfit list again. BetterTransmog now turns that feature off, tells you in chat, and locks it in Plumber's settings while \"Enhance the transmog window\" is on. The Outfits window (|cff8fd3ff/btm|r) does the same job: switch outfits anywhere. Reported by Velouria7, thank you!" },
