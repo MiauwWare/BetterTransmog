@@ -60,10 +60,9 @@ end
 ---------------------------------------------------------------------------
 
 -- v2 kept its settings in nested tables (LibRu database + LibDBIcon). Keep what still means the same
--- thing; window sizes and positions are reset (v3 measures them differently). Returns true if this
--- was a v2 install.
+-- thing; window sizes and positions are reset (v3 measures them differently).
 local function MigrateV2(db)
-    if db.TransmogFrame == nil and db.MinimapButton == nil and db.LastChangeLogVersion == nil then return false end
+    if db.TransmogFrame == nil and db.MinimapButton == nil and db.LastChangeLogVersion == nil then return end
     local old = db.TransmogFrame
     if type(old) == "table" then
         if type(old.CharacterPreviewFrameWidth) == "number" then
@@ -80,7 +79,6 @@ local function MigrateV2(db)
         db.lastSeenVersion = db.LastChangeLogVersion
     end
     db.TransmogFrame, db.MinimapButton, db.LastChangeLogVersion = nil, nil, nil
-    return true
 end
 
 ---------------------------------------------------------------------------
@@ -127,7 +125,7 @@ ns.RegisterEvent("ADDON_LOADED", function(_, name)
     if name == ADDON then
         ns.isNewInstall = BetterTransmogAccountDB == nil -- no "what's new" on a first install
         local db = BetterTransmogAccountDB or {}
-        ns.migratedFromV2 = MigrateV2(db)
+        MigrateV2(db)
         ns.db = ApplyDefaults(db, ns.DEFAULTS)
         BetterTransmogAccountDB = ns.db
         if ns.OnLoaded then ns.OnLoaded() end

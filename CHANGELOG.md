@@ -1,22 +1,28 @@
 # BetterTransmog
 
+## v3.3.4 (2026-12-24)
+
+### Fixed
+
+- **Plumber no longer brings the help button back.** Plumber's "Outfit Collection: Quick Access" feature undid parts of the enhanced transmog window each time it opened, so the help button covered the button that shows the outfit list again. BetterTransmog now turns that feature off, tells you in chat, and locks it in Plumber's settings while "Enhance the transmog window" is on. The Outfits window (`/btm`) does the same job: switch outfits anywhere. Reported by Velouria7, thank you!
+
 ## v3.3.3 (2026-12-22)
 
 ### Fixed
 
-- **No more help button in the way.** While the transmog window is enhanced, Blizzard's help button (top left) is hidden. It covered the button that shows the outfit list again, and its help overlay pointed at the wrong places once the window was resized. It's back when you turn off "Enhance the transmog window".
+- **No more help button in the way.** While the transmog window is enhanced, Blizzard's help button (top left) is hidden. It covered the button that shows the outfit list again, and its help overlay pointed at the wrong places once the window was resized. It's back when you turn off "Enhance the transmog window". Reported by Velouria7, thank you!
 
 ## v3.3.2 (2026-12-19)
 
 ### Fixed
 
-- **Outfit preview shows the right outfit the first time, for real this time.** v3.3.1 didn't fully fix it: the game sends an outfit's pieces a moment after you pick it, and the preview now updates when they arrive.
+- **Outfit preview shows the right outfit the first time, for real this time.** v3.3.1 didn't fully fix it: the game sends an outfit's pieces a moment after you pick it, and the preview now updates when they arrive. Reported by Kamil, thank you!
 
 ## v3.3.1 (2026-12-19)
 
 ### Fixed
 
-- **Outfit preview shows the right outfit the first time.** Previewing an outfit whose pieces the game hadn't loaded yet could show a mix of it and the outfit you looked at before. Those pieces now appear as soon as they load.
+- **Outfit preview shows the right outfit the first time.** Previewing an outfit whose pieces the game hadn't loaded yet could show a mix of it and the outfit you looked at before. Those pieces now appear as soon as they load. Reported by Kamil, thank you!
 
 ## v3.3.0 (2026-12-19)
 

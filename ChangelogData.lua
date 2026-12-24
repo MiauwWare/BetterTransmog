@@ -6,17 +6,21 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
+		{ version = "v3.3.4", date = "2026-12-24", blocks = {
+			{ "h", "Fixed" },
+			{ "li", 1, "|cffffd100Plumber no longer brings the help button back.|r Plumber's \"Outfit Collection: Quick Access\" feature undid parts of the enhanced transmog window each time it opened, so the help button covered the button that shows the outfit list again. BetterTransmog now turns that feature off, tells you in chat, and locks it in Plumber's settings while \"Enhance the transmog window\" is on. The Outfits window (|cff8fd3ff/btm|r) does the same job: switch outfits anywhere. Reported by Velouria7, thank you!" },
+		} },
 		{ version = "v3.3.3", date = "2026-12-22", blocks = {
 			{ "h", "Fixed" },
-			{ "li", 1, "|cffffd100No more help button in the way.|r While the transmog window is enhanced, Blizzard's help button (top left) is hidden. It covered the button that shows the outfit list again, and its help overlay pointed at the wrong places once the window was resized. It's back when you turn off \"Enhance the transmog window\"." },
+			{ "li", 1, "|cffffd100No more help button in the way.|r While the transmog window is enhanced, Blizzard's help button (top left) is hidden. It covered the button that shows the outfit list again, and its help overlay pointed at the wrong places once the window was resized. It's back when you turn off \"Enhance the transmog window\". Reported by Velouria7, thank you!" },
 		} },
 		{ version = "v3.3.2", date = "2026-12-19", blocks = {
 			{ "h", "Fixed" },
-			{ "li", 1, "|cffffd100Outfit preview shows the right outfit the first time, for real this time.|r v3.3.1 didn't fully fix it: the game sends an outfit's pieces a moment after you pick it, and the preview now updates when they arrive." },
+			{ "li", 1, "|cffffd100Outfit preview shows the right outfit the first time, for real this time.|r v3.3.1 didn't fully fix it: the game sends an outfit's pieces a moment after you pick it, and the preview now updates when they arrive. Reported by Kamil, thank you!" },
 		} },
 		{ version = "v3.3.1", date = "2026-12-19", blocks = {
 			{ "h", "Fixed" },
-			{ "li", 1, "|cffffd100Outfit preview shows the right outfit the first time.|r Previewing an outfit whose pieces the game hadn't loaded yet could show a mix of it and the outfit you looked at before. Those pieces now appear as soon as they load." },
+			{ "li", 1, "|cffffd100Outfit preview shows the right outfit the first time.|r Previewing an outfit whose pieces the game hadn't loaded yet could show a mix of it and the outfit you looked at before. Those pieces now appear as soon as they load. Reported by Kamil, thank you!" },
 		} },
 		{ version = "v3.3.0", date = "2026-12-19", blocks = {
 			{ "h", "Improved" },

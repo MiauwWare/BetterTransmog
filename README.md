@@ -54,7 +54,7 @@ found with the Options search box. Settings are saved for your whole account.
 ## Works with
 
 - **BetterWardrobe (Better Wardrobe and Transmog)**: both can be used together, without overlapping buttons.
-- **Plumber**: its outfit picker keeps working; BetterTransmog only changes the transmog window at a transmogrifier.
+- **Plumber**: its "Outfit Collection: Quick Access" feature conflicts with the enhanced transmog window, so BetterTransmog turns it off and locks it in Plumber's settings. To use it, turn off "Enhance the transmog window".
 - **BlizzMove**: BetterTransmog asks BlizzMove once to leave the transmog window to it (you get a chat
   note, and can change it back in BlizzMove).
 
