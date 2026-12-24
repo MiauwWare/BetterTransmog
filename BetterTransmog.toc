@@ -21,6 +21,7 @@ Extras.lua
 Integrations.lua
 OutfitPreview.lua
 Outfits.lua
+CopyTransmog.lua
 Minimap.lua
 ChangelogData.lua
 Changelog.lua

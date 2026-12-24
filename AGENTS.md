@@ -37,7 +37,10 @@ Author / credit: **Miauwware (pookie)** — "Made with love by Miauwware (pookie
 8. Works **together with BetterWardrobe** (no overlapping buttons, its tabs reflow too), Plumber and BlizzMove.
    Plumber's "Outfit Collection: Quick Access" is **locked off while "Enhance" is on** (it undoes our layout
    on every open): turned off with a chat line, greyed out in Plumber's settings with the reason.
-9. **As lightweight as possible** (see Performance rules).
+9. **Copy another player's transmog**: "Copy transmog" in players' right-click menus, a button on the inspect
+   window (setting "Copy transmog buttons", default on) and `/btm copy` (target). Opens the look on your own
+   character in **Blizzard's dressing room**; no own window, nothing saved automatically.
+10. **As lightweight as possible** (see Performance rules).
 
 ## Taint (read before touching Window.lua / Layout.lua / Extras.lua)
 
@@ -91,6 +94,14 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
   filled (rows keep fixed anchors, only their contents/attributes change); the drag ghost and insertion
   line are non-secure frames nothing secure anchors to. Leaving the list column mid-drag calls
   `PickupOutfit` (drag to action bars). The window's OnHide (also at combat start) cancels the drag.
+- Copy transmog (CopyTransmog.lua): menu entries only through `Menu.ModifyMenu` (Blizzard runs it in a
+  `securecallfunction`, the unit menu's own entries stay clean). `DressUpItemTransmogInfoList` opens
+  `DressUpFrame` with `ShowUIPanel`, which refuses addon code in combat (`CheckProtectedFunctionsAllowed`)
+  and while dead: check first, never in combat. Inspect data is one shared client buffer
+  (`GetInspectItemTransmogInfoList` = whoever was inspected last): read it inside `INSPECT_READY` with the
+  matching GUID, inspect only on a click, never call `ClearInspectPlayer`, never inspect somebody else while
+  `InspectFrame`/`PlayerSpellsFrame` shows inspect data. `UnitGUID`/`UnitName` can be secret there.
+  Blizzard's own "View in Dressing Room" button exists on both clients but is hidden on Forever.
 - Secret values (12.0+): `C_Spell.GetSpellCooldown` can return secrets in combat. Check
   `Compat.IsSecret(v)` **before** testing, comparing or doing maths with such values.
 - Settings rows: custom row templates inherit no Blizzard row template/mixin and declare no XML scripts.
@@ -171,7 +182,7 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 
 | File | Responsibility |
 |---|---|
-| `BetterTransmog.toc` | Metadata, SavedVariables, supported clients, compartment functions, load order (Compat → Core → Window → Layout → Extras → Integrations → OutfitPreview → Outfits → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
+| `BetterTransmog.toc` | Metadata, SavedVariables, supported clients, compartment functions, load order (Compat → Core → Window → Layout → Extras → Integrations → OutfitPreview → Outfits → CopyTransmog → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
 | `Compat.lua` | Per-client differences (see Multi-client design), incl. `CreatePanelFrame` (modern `DefaultPanelFlatTemplate` window or classic fallback, used by every window; sets `TitleText`, `CloseButton` and the `inset*` margins). Loaded first; no events, no frames at load. |
 | `Core.lua` | DB defaults + v2 migration, event bus (`ns.RegisterEvent`), `ns.OnTransmogLoaded`, `ns.Print`, `ns.Clamp`, slash commands (`ns.RunCommand`), conditional `/rl`. |
 | `Window.lua` | Sessions, move/resize handles, bounds, position re-apply hooks, `ns.Window.Refresh/UpdateBounds/IsActive/IsSizing`, `ns.ResetWindow`. |
@@ -180,6 +191,7 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 | `Integrations.lua` | BlizzMove hand-off (once, `db.blizzMoveHandled`); Plumber lock (`ns.UpdatePlumberLock`): while "Enhance" is on, its `TransmogOutfitSelect` module is turned off in `PlumberDB` at `PLAYER_LOGIN` (chat line) and greyed out in its settings panel via the module's own `getOverrideState`/`descriptionFunc`; why BetterWardrobe needs no code. |
 | `OutfitPreview.lua` | Outfits window's collapsible preview (`ns.OutfitPreview`: `Attach/SetShown/IsOpen/Select/GetPreviewedID/GetLink`); a `PanningModelSceneMixinTemplate` scene with Blizzard's transmog scene 290, built on first open. Uses `ns.Layout.FitBackground` and `ns.HookExtendedZoom`. |
 | `Outfits.lua` | Outfits window (`ns.ShowOutfits/ToggleOutfits`): `DefaultPanelFlatTemplate` (classic template fallback), list column 300 px drawn like Blizzard's outfit list (`transmog-outfit-*` atlases: spell-frame icon + card rows, dark column, divider lines; color fallbacks when an atlas is missing), Blizzard's `MinimalScrollBar` via `ScrollUtil.InitScrollFrameWithScrollBar` shown only while the list overflows (wheel-only fallback), grows by the preview's width while it is open. |
+| `CopyTransmog.lua` | Copy another player's transmog (`ns.CopyTransmog.Start(unit, guid)`, `ns.CopyTargetTransmog`, `ns.UpdateCopyButton`): unit menu entries, inspect window button (created when `Blizzard_InspectUI` loads), inspect request (one at a time, 5 s timeout), dressing room (undress, put on, retry pieces that return `DataPending`). |
 | `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`) + `BetterTransmog_OnAddonCompartment*` globals. |
 | `ChangelogData.lua` | **GENERATED** from `CHANGELOG.md` by `tools/make_changelog.py`. Never edit by hand. |
 | `Changelog.lua` | What's new window (`ns.ShowChangelog/ToggleChangelog`); after an update: one chat line, or the window if `showWhatsNew` (default **off**). |
@@ -193,7 +205,7 @@ Shared state lives on the addon namespace `ns`; `_G.BetterTransmog` is a public 
 ## Saved data
 
 `BetterTransmogAccountDB` (account-wide):
-- Settings: `enhanceWindow`, `rememberPosition`, `previewWidth`, `extendedZoom`, `linkButton`, `showMinimap`, `showWhatsNew`.
+- Settings: `enhanceWindow`, `rememberPosition`, `previewWidth`, `extendedZoom`, `linkButton`, `copyTransmog`, `showMinimap`, `showWhatsNew`.
 - UI state (no settings row): `outfitListCollapsed`, `minimapAngle`, `window` (`left`, `top`, `width`,
   `height`), `outfitsWindow` (incl. `preview` = panel open; `nil` counts as open, only `false` keeps it closed), `outfitOrder` (`[UnitGUID("player")]` =
   list of outfitIDs; outfits not in it follow in Blizzard's order), `changelogWindow`, `lastSeenVersion`, `blizzMoveHandled`.
@@ -205,7 +217,7 @@ Shared state lives on the addon namespace `ns`; `_G.BetterTransmog` is a public 
 
 ## Slash commands
 
-`/btm` or `/bettertransmog` → Outfits window (also `outfits`) · `settings` · `changelog` · `reset` (window
+`/btm` or `/bettertransmog` → Outfits window (also `outfits`) · `copy` (target's transmog) · `settings` · `changelog` · `reset` (window
 size/position) · `help`. `/bt` was dropped after v3.0.0 (Bartender uses it).
 `/rl` reloads the UI, only registered when no other addon owns `/rl` at login.
 

@@ -6,6 +6,10 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
+		{ version = "Unreleased", date = nil, blocks = {
+			{ "h", "New" },
+			{ "li", 1, "|cffffd100Copy another player's transmog.|r Right-click a player and choose |cffffd100Copy transmog|r, use the new button on the inspect window, or target someone and type |cff8fd3ff/btm copy|r (works in macros). Their look opens on your own character in the dressing room, where you can save it as a custom set. You need to be close enough to inspect them, and out of combat. The menu entry and the button can be turned off in the settings." },
+		} },
 		{ version = "v3.3.4", date = "2026-12-24", blocks = {
 			{ "h", "Fixed" },
 			{ "li", 1, "|cffffd100Plumber no longer brings the help button back.|r Plumber's \"Outfit Collection: Quick Access\" feature undid parts of the enhanced transmog window each time it opened, so the help button covered the button that shows the outfit list again. BetterTransmog now turns that feature off, tells you in chat, and locks it in Plumber's settings while \"Enhance the transmog window\" is on. The Outfits window (|cff8fd3ff/btm|r) does the same job: switch outfits anywhere. Reported by Velouria7, thank you!" },

@@ -1,5 +1,11 @@
 # BetterTransmog
 
+## Unreleased
+
+### New
+
+- **Copy another player's transmog.** Right-click a player and choose **Copy transmog**, use the new button on the inspect window, or target someone and type `/btm copy` (works in macros). Their look opens on your own character in the dressing room, where you can save it as a custom set. You need to be close enough to inspect them, and out of combat. The menu entry and the button can be turned off in the settings.
+
 ## v3.3.4 (2026-12-24)
 
 ### Fixed
