@@ -6,6 +6,15 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
+		{ version = "Unreleased", date = nil, blocks = {
+			{ "h", "New" },
+			{ "li", 1, "|cffffd100Search by color|r in the Items and Sets tabs. The new color button next to the filter shows only appearances of the color you pick:" },
+			{ "li", 2, "|cffffd100Swatches|r: 14 colors, one click each." },
+			{ "li", 2, "|cffffd100Match my outfit|r: finds what goes with the colors of the outfit in the character preview." },
+			{ "li", 2, "|cffffd100Exact color|r: pick any shade with the color wheel, and choose how close the match has to be." },
+			{ "li", 2, "|cffffd100Find similar colors|r: right-click an appearance or a set. The color stays active when you switch to another slot." },
+			{ "li", 1, "Right-click the color button to show everything again. You can turn the feature off in the settings (\"Color search\")." },
+		} },
 		{ version = "v3.3.4", date = "2026-12-24", blocks = {
 			{ "h", "Fixed" },
 			{ "li", 1, "|cffffd100Plumber no longer brings the help button back.|r Plumber's \"Outfit Collection: Quick Access\" feature undid parts of the enhanced transmog window each time it opened, so the help button covered the button that shows the outfit list again. BetterTransmog now turns that feature off, tells you in chat, and locks it in Plumber's settings while \"Enhance the transmog window\" is on. The Outfits window (|cff8fd3ff/btm|r) does the same job: switch outfits anywhere. Reported by Velouria7, thank you!" },

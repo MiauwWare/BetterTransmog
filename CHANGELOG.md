@@ -1,5 +1,16 @@
 # BetterTransmog
 
+## Unreleased
+
+### New
+
+- **Search by color** in the Items and Sets tabs. The new color button next to the filter shows only appearances of the color you pick:
+  - **Swatches**: 14 colors, one click each.
+  - **Match my outfit**: finds what goes with the colors of the outfit in the character preview.
+  - **Exact color**: pick any shade with the color wheel, and choose how close the match has to be.
+  - **Find similar colors**: right-click an appearance or a set. The color stays active when you switch to another slot.
+- Right-click the color button to show everything again. You can turn the feature off in the settings ("Color search").
+
 ## v3.3.4 (2026-12-24)
 
 ### Fixed

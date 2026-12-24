@@ -1,0 +1,12 @@
+## Interface: 120107, 16001
+## Title: BetterTransmog |cff999999(color data)|r
+## Notes: The colors of every appearance, for BetterTransmog's color search. Loaded only when you use it. Made with love by Miauwware (pookie).
+## Author: Miauwware (pookie)
+## Version: @project-version@
+## IconTexture: Interface\AddOns\BetterTransmog\media\logo
+## Group: BetterTransmog
+## LoadOnDemand: 1
+## Dependencies: BetterTransmog
+
+Colors_Forever.lua
+Colors_Retail.lua
