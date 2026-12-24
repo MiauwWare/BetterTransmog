@@ -20,6 +20,9 @@ Made with love by Miauwware (pookie).
   grid, or wider to see more detail (or use the slider in the settings).
 - **Hide the outfit list** with the arrow on the left of the character preview.
 - **Extended zoom**: zoom the character preview further in and out.
+- **Show missing**: also list the appearances and sets you have not collected, dimmed, with where they
+  come from. Click one to preview it (Filter menu of the Items and Sets tabs, off by default).
+- **Collected counts**: "Head: 42 / 310 collected" on the Items tab, "3/8" on set cards.
 - **Link outfit**: put a link to the outfit you are working on into chat.
 - **Settings** button in the title bar.
 
