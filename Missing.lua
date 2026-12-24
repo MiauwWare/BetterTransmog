@@ -776,7 +776,8 @@ local function UpdateSlotCount()
         slotCount:SetPoint("TOPRIGHT")
         slotCount:SetJustifyH("RIGHT")
     end
-    slotCount:SetText(("%s: %d / %d collected"):format(name, collected, total))
+    -- (Forever has no names for the categories.)
+    slotCount:SetText((name ~= "" and name .. ": " or "") .. ("%d / %d collected"):format(collected, total))
     slotCount:SetTextColor(CountColor(collected, total))
     local title = itemsTab.ActiveSlotTitle
     if title and title:GetStringWidth() + slotCount:GetStringWidth() + 70 > itemsTab:GetWidth() then
