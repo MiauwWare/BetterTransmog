@@ -24,6 +24,8 @@ Author / credit: **Miauwware (pookie)** — "Made with love by Miauwware (pookie
    its minimum width) or use the setting slider, both applied live and saved to `previewWidth`.
    **Outfit list collapse** button (remembered).
 4. **Extended zoom** on the character preview; **Link outfit** button (chat link of the previewed outfit).
+   **Icon search** in Blizzard's outfit name/icon popup (setting "Search outfit icons", default on): search
+   box + All / This outfit / Items / Spells, in the popup itself, never a separate window.
 5. **Outfits window** usable anywhere. Each row is two parts, like Blizzard's outfit list: click the
    **icon** = wear (again = take it off), click the **name** = select it and show it in the preview
    (opens the preview if closed). Drag a row to reorder the list (order saved per character), drag it
@@ -54,6 +56,14 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
   `SetTexCoord`) on these non-protected frames are fine and are what v2 did too.
 - `UpdateLayouts()` on Blizzard's paged grids is the one Blizzard method we call; only when the
   column/row count or (after a resize ends) the view size changed.
+- Outfit name/icon popup (IconPicker.lua, `TransmogFrame.OutfitPopup`): `C_TransmogOutfitInfo.AddNewOutfit` is
+  marked `HasRestrictions` in the API docs, so assume it fails when tainted and keep the Okay path clean. Okay reads only `popup.mode`,
+  `popup.outfitData`, the name box's text and `SelectedIconButton:GetIconTexture()` (widget state, carries no
+  taint). We never write or call anything that writes the first two, never call `Show`/`Hide`/`OkayButton_OnClick`
+  on the popup, and never call its `SetIconFilter*` or `iconDataProvider:SetIconTypes` (they write
+  `iconFilter`/`requestedIconTypes`). What our calls do taint: the `IconSelector` grid (`getSelectionByIndex`,
+  `selectedIndex`, its scroll box) and the "current icon" text's layout; nothing Okay reads. Nothing is touched
+  until the player searches or filters; Blizzard's `OnShow` installs its own list again each time.
 - Changing the displayed outfit is **protected** (`ChangeDisplayedOutfit`, `ClearDisplayedOutfit`,
   `ChangeToOutfit` → ADDON_ACTION_FORBIDDEN from addon code; the API docs don't say so). The Outfits
   window's rows are plain frames with two buttons: `row.Action` (the icon) is a
@@ -143,10 +153,23 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
   one view, paging controls present) ends at the paging controls' TOP minus `yPadding`; captured and
   restored like the other regions.
 
+## Icon picker (IconPicker.lua)
+
+- Our row (search box at (30,-70), 176 px; four filter buttons up to x = 492) replaces Blizzard's "Choose an icon"
+  text and filter dropdown (y -66 to -97 of the 525 px popup). Those are hidden again after each
+  `UpdateStateFromCursorType` (it shows them); the row hides while Blizzard's drop area shows. Off in gamepad mode.
+- All + no search = Blizzard's own list (`popup:GetIconByIndex`), untouched when the popup opens. Else our list:
+  the outfit's icons in slot order (not for Spells), then `GetLooseMacroIcons` + `GetMacroIcons`, then
+  `GetLooseMacroItemIcons` + `GetMacroItemIcons` (they fill a table with file IDs, or names for loose files),
+  without duplicates; names where every word starts a word come first. Kept only while the popup is open.
+- Names: `BetterTransmog_Icons/IconNames.lua`, **GENERATED** by `tools/make_iconnames.py` from the client's
+  `ManifestInterfaceData` table (via wago.tools; the community listfile has no licence, don't use it). One 1 MB string
+  for both clients, searched in place with plain `find`; "inv_" is left out of the names and ignored in searches.
+
 ## Performance rules
 
 - Zero work while idle: no OnUpdate, no tickers. (Exceptions only while the user interacts: minimap
-  button, preview width handle and Outfits row-reorder ghost OnUpdate while dragging (the grid reflows
+  button, preview width handle and Outfits row-reorder ghost OnUpdate while dragging, and the icon search while it runs (4 ms per frame) (the grid reflows
   only on column/row changes during the drag, exactly on release); the Outfits window listens to its
   events only while shown.)
 - Nothing is built at load except the event frame and the settings category. Transmog hooks are
@@ -171,12 +194,14 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 
 | File | Responsibility |
 |---|---|
-| `BetterTransmog.toc` | Metadata, SavedVariables, supported clients, compartment functions, load order (Compat → Core → Window → Layout → Extras → Integrations → OutfitPreview → Outfits → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
+| `BetterTransmog.toc` | Metadata, SavedVariables, supported clients, compartment functions, load order (Compat → Core → Window → Layout → Extras → IconPicker → Integrations → OutfitPreview → Outfits → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
 | `Compat.lua` | Per-client differences (see Multi-client design), incl. `CreatePanelFrame` (modern `DefaultPanelFlatTemplate` window or classic fallback, used by every window; sets `TitleText`, `CloseButton` and the `inset*` margins). Loaded first; no events, no frames at load. |
 | `Core.lua` | DB defaults + v2 migration, event bus (`ns.RegisterEvent`), `ns.OnTransmogLoaded`, `ns.Print`, `ns.Clamp`, slash commands (`ns.RunCommand`), conditional `/rl`. |
 | `Window.lua` | Sessions, move/resize handles, bounds, position re-apply hooks, `ns.Window.Refresh/UpdateBounds/IsActive/IsSizing`, `ns.ResetWindow`. |
 | `Layout.lua` | Fluid anchors (apply/revert), preview width, background crop, outfit list collapse, grid reflow (`ns.Layout.Apply/Revert/Refresh/ScheduleReflow/MinWidth/DefaultWidth`). |
 | `Extras.lua` | Extended zoom (`ns.HookExtendedZoom`, `ns.RefreshZoom`; keeps Blizzard's starting zoom distance, re-applied after the scene's reset button), Link outfit button (`ns.UpdateLinkButton`), title-bar settings cog. |
+| `IconPicker.lua` | Search box and quick filters in Blizzard's outfit name/icon popup (see Icon picker). |
+| `BetterTransmog_Icons/` | Load-on-demand addon with the icon names, loaded by the first search (`.pkgmeta` `move-folders` makes it a top-level folder in the zip; in dev, junction `AddOns/BetterTransmog_Icons` to it). Same `## Interface` line as the main TOC. |
 | `Integrations.lua` | BlizzMove hand-off (once, `db.blizzMoveHandled`); Plumber lock (`ns.UpdatePlumberLock`): while "Enhance" is on, its `TransmogOutfitSelect` module is turned off in `PlumberDB` at `PLAYER_LOGIN` (chat line) and greyed out in its settings panel via the module's own `getOverrideState`/`descriptionFunc`; why BetterWardrobe needs no code. |
 | `OutfitPreview.lua` | Outfits window's collapsible preview (`ns.OutfitPreview`: `Attach/SetShown/IsOpen/Select/GetPreviewedID/GetLink`); a `PanningModelSceneMixinTemplate` scene with Blizzard's transmog scene 290, built on first open. Uses `ns.Layout.FitBackground` and `ns.HookExtendedZoom`. |
 | `Outfits.lua` | Outfits window (`ns.ShowOutfits/ToggleOutfits`): `DefaultPanelFlatTemplate` (classic template fallback), list column 300 px drawn like Blizzard's outfit list (`transmog-outfit-*` atlases: spell-frame icon + card rows, dark column, divider lines; color fallbacks when an atlas is missing), Blizzard's `MinimalScrollBar` via `ScrollUtil.InitScrollFrameWithScrollBar` shown only while the list overflows (wheel-only fallback), grows by the preview's width while it is open. |
@@ -193,7 +218,7 @@ Shared state lives on the addon namespace `ns`; `_G.BetterTransmog` is a public 
 ## Saved data
 
 `BetterTransmogAccountDB` (account-wide):
-- Settings: `enhanceWindow`, `rememberPosition`, `previewWidth`, `extendedZoom`, `linkButton`, `showMinimap`, `showWhatsNew`.
+- Settings: `enhanceWindow`, `rememberPosition`, `previewWidth`, `extendedZoom`, `linkButton`, `iconSearch`, `showMinimap`, `showWhatsNew`.
 - UI state (no settings row): `outfitListCollapsed`, `minimapAngle`, `window` (`left`, `top`, `width`,
   `height`), `outfitsWindow` (incl. `preview` = panel open; `nil` counts as open, only `false` keeps it closed), `outfitOrder` (`[UnitGUID("player")]` =
   list of outfitIDs; outfits not in it follow in Blizzard's order), `changelogWindow`, `lastSeenVersion`, `blizzMoveHandled`.

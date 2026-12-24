@@ -6,6 +6,11 @@ local _, ns = ...
 -- Newest first. Blocks: { "h", title } | { "li", level, text } | { "p", text }.
 function ns.GetChangelogData()
 	return {
+		{ version = "Unreleased", date = nil, blocks = {
+			{ "h", "New" },
+			{ "li", 1, "|cffffd100Search for outfit icons.|r The window where you name an outfit and pick its icon now has a search box: type a word like |cff8fd3ffsword|r or |cff8fd3ffhelm fire|r and only matching icons are left. Icon names are in English." },
+			{ "li", 1, "|cffffd100Quick icon filters|r next to it: \"This outfit\" shows just the icons of the outfit you are looking at, \"Items\" and \"Spells\" narrow down the rest. You can turn both off with \"Search outfit icons\" in the settings." },
+		} },
 		{ version = "v3.3.4", date = "2026-12-24", blocks = {
 			{ "h", "Fixed" },
 			{ "li", 1, "|cffffd100Plumber no longer brings the help button back.|r Plumber's \"Outfit Collection: Quick Access\" feature undid parts of the enhanced transmog window each time it opened, so the help button covered the button that shows the outfit list again. BetterTransmog now turns that feature off, tells you in chat, and locks it in Plumber's settings while \"Enhance the transmog window\" is on. The Outfits window (|cff8fd3ff/btm|r) does the same job: switch outfits anywhere. Reported by Velouria7, thank you!" },

@@ -27,9 +27,18 @@ Compat.flavor = Compat.isRetail and "Retail" or Compat.isForever and "Forever" o
 local C_AddOns = C_AddOns
 Compat.IsAddOnLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
 Compat.GetAddOnMetadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+-- Returns loaded, reason ("DISABLED", "MISSING", ...).
+Compat.LoadAddOn = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
 
 -- Blizzard's transmog window lives in this load-on-demand addon (TransmogFrame).
 Compat.TRANSMOG_ADDON = "Blizzard_Transmog"
+
+---------------------------------------------------------------------------
+-- Time
+---------------------------------------------------------------------------
+
+-- Seconds, with enough precision to limit the work done in one frame (GetTime only changes per frame).
+Compat.Now = GetTimePreciseSec or function() return debugprofilestop() / 1000 end
 
 ---------------------------------------------------------------------------
 -- Secret values (12.0+)
