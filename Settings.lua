@@ -81,7 +81,10 @@ local function BuildSettings()
 
     Settings.CreateCheckbox(category,
         Proxy("enhanceWindow", Settings.VarType.Boolean, "Enhance the transmog window",
-            function() if ns.Window then ns.Window.Refresh() end end),
+            function()
+                if ns.Window then ns.Window.Refresh() end
+                if ns.UpdatePlumberLock then ns.UpdatePlumberLock() end
+            end),
         "At a transmogrifier: drag the title bar to move the window, drag the bottom-right corner to resize "
         .. "it, and the appearance grid grows with it (more columns and rows). Size and position are remembered.\n\n"
         .. "Turn off to keep Blizzard's fixed-size window.")
