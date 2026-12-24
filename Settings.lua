@@ -120,6 +120,15 @@ local function BuildSettings()
     Button("Reset window size and position", "Reset", function() ns.ResetWindow() end,
         "Forget the saved size and position of the transmog window. Also: /btm reset")
 
+    -- Other players -----------------------------------------------------------
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Other players"))
+
+    Settings.CreateCheckbox(category,
+        Proxy("copyTransmog", Settings.VarType.Boolean, "Copy transmog buttons", ns.UpdateCopyButton),
+        "Adds \"Copy transmog\" to the right-click menu of other players and to the inspect window. It shows their "
+        .. "look on your character in the dressing room, where you can save it as a custom set.\n\n"
+        .. "/btm copy does the same for your target, also when this is off.")
+
     -- Outfits -----------------------------------------------------------------
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Outfits"))
 

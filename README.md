@@ -19,6 +19,8 @@ Made with love by Miauwware (pookie).
 - **Character preview width**: drag the preview's right edge to make the model narrower for a bigger
   grid, or wider to see more detail (or use the slider in the settings).
 - **Hide the outfit list** with the arrow on the left of the character preview.
+- **Jump to a page**: click the page number under the grid and type one, or use the first and last page
+  buttons.
 - **Extended zoom**: zoom the character preview further in and out.
 - **Link outfit**: put a link to the outfit you are working on into chat.
 - **Search outfit icons**: find an outfit's icon by name instead of scrolling through thousands, browse
@@ -38,11 +40,22 @@ Open it with a left-click on the minimap button, from the addons menu next to th
   Blizzard's transmog window.
 - Closes when combat starts and comes back after.
 
+### Copy a transmog
+
+See another player's look on your own character, in Blizzard's dressing room, and save it there as a custom set.
+
+- **Right-click** a player (portrait, party or raid frame, or a nearby player's name in chat) and choose **Copy transmog**.
+- **Copy transmog** button on the inspect window.
+- `/btm copy` for your target, also in macros.
+
+You need to be close enough to inspect the player, and out of combat.
+
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `/btm` or `/bettertransmog` | Open or close the Outfits window |
+| `/btm copy` | See your target's transmog on your character |
 | `/btm settings` | Open the settings |
 | `/btm changelog` | What's new |
 | `/btm reset` | Reset the transmog window's size and position |

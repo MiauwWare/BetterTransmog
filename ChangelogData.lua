@@ -8,6 +8,8 @@ function ns.GetChangelogData()
 	return {
 		{ version = "Unreleased", date = nil, blocks = {
 			{ "h", "New" },
+			{ "li", 1, "|cffffd100Jump to a page.|r In the transmog window, click the page number under the grid, type a page and press Enter. New buttons next to the arrows take you to the first and last page. Works on the Items, Sets and Custom Sets tabs. If you use BetterWardrobe, tabs with their own page box keep it." },
+			{ "li", 1, "|cffffd100Copy another player's transmog.|r Right-click a player and choose |cffffd100Copy transmog|r, use the new button on the inspect window, or target someone and type |cff8fd3ff/btm copy|r (works in macros). Their look opens on your own character in the dressing room, where you can save it as a custom set. You need to be close enough to inspect them, and out of combat. The menu entry and the button can be turned off in the settings." },
 			{ "li", 1, "|cffffd100Search for outfit icons.|r The window where you name an outfit and pick its icon now has a search box: type a word like |cff8fd3ffsword|r or |cff8fd3ffhelm fire|r and only matching icons are left. It knows similar words too: |cff8fd3ffdagger|r also finds knives, |cff8fd3ffcloak|r finds capes. Icon names are in English." },
 			{ "li", 1, "|cffffd100Icon categories|r next to it: \"This outfit\" shows just the icons of the outfit you are looking at, and the \"Items\" and \"Spells\" menus let you browse swords, shoulders, mounts, fire spells, classes and more." },
 			{ "li", 1, "|cffffd100Icon names:|r hover over an icon to see its name, so you know what to search for to find similar ones." },
