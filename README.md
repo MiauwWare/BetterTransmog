@@ -36,11 +36,22 @@ Open it with a left-click on the minimap button, from the addons menu next to th
   Blizzard's transmog window.
 - Closes when combat starts and comes back after.
 
+### Copy a transmog
+
+See another player's look on your own character, in Blizzard's dressing room, and save it there as a custom set.
+
+- **Right-click** a player (portrait, party or raid frame, or a nearby player's name in chat) and choose **Copy transmog**.
+- **Copy transmog** button on the inspect window.
+- `/btm copy` for your target, also in macros.
+
+You need to be close enough to inspect the player, and out of combat.
+
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `/btm` or `/bettertransmog` | Open or close the Outfits window |
+| `/btm copy` | See your target's transmog on your character |
 | `/btm settings` | Open the settings |
 | `/btm changelog` | What's new |
 | `/btm reset` | Reset the transmog window's size and position |
