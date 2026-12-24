@@ -22,6 +22,9 @@ Made with love by Miauwware (pookie).
 - **Jump to a page**: click the page number under the grid and type one, or use the first and last page
   buttons.
 - **Extended zoom**: zoom the character preview further in and out.
+- **Show missing**: also list the appearances and sets you have not collected, dimmed, with where they
+  come from. Click one to preview it (Filter menu of the Items and Sets tabs, off by default).
+- **Collected counts**: "Head: 42 / 310 collected" on the Items tab, "3/8" on set cards.
 - **Link outfit**: put a link to the outfit you are working on into chat.
 - **Search outfit icons**: find an outfit's icon by name instead of scrolling through thousands, browse
   categories like swords, shoulders or fire spells, or show only the icons of the outfit itself.

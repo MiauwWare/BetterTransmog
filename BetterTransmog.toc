@@ -18,6 +18,9 @@ Core.lua
 Window.lua
 Layout.lua
 PageSelect.lua
+Grid.lua
+ForeverAppearances.lua [AllowLoadGameType camelot]
+Missing.lua
 Extras.lua
 IconWords.lua
 IconPicker.lua

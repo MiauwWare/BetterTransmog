@@ -62,6 +62,14 @@ git pull
 git merge <feature-branch>
 ```
 
+### After a WoW Forever patch that adds items
+
+"Show missing" on Forever uses a generated list. Refresh it and commit the result:
+
+```sh
+python tools/make_appearances.py          # newest Forever build on wago.tools; writes ForeverAppearances.lua
+```
+
 ## 3. Test in game
 
 Test on **both** clients: `_forever_/Interface/AddOns/BetterTransmog` and `_retail_/Interface/AddOns/BetterTransmog`
@@ -85,6 +93,8 @@ zip (`mklink /J AddOns\BetterTransmog_Icons AddOns\BetterTransmog\BetterTransmog
       Items / Spells filters work, the picked icon is the one that is saved, Escape in the search box only
       clears it. `dagger` also finds knives; the Items and Spells menus show categories; hovering an icon shows its
       name. `/dump C_AddOns.IsAddOnLoaded("BetterTransmog_Icons")` is false until the first search, category or hover.
+- [ ] "Show missing" (Filter menu; Sources on Forever's Items tab), armor and weapons: dimmed cards with
+      names and pictures, a click only previews, applying costs nothing extra, search works, the count is right.
 - [ ] Settings cog in the title bar opens the settings without closing the transmog window.
 - [ ] Turn "Enhance the transmog window" off and on while it is open: it switches between Blizzard's
       layout and ours without errors.

@@ -117,6 +117,23 @@ local function BuildSettings()
         "Adds a search box, quick filters and categories where you pick an outfit's name and icon, and shows an "
         .. "icon's name when you hover over it. Used the next time you open it.")
 
+    local function UpdateMissing() if ns.Missing then ns.Missing.Update() end end
+    Settings.CreateCheckbox(category,
+        Proxy("showMissingItems", Settings.VarType.Boolean, "Show missing appearances", UpdateMissing),
+        "Items tab: also list the appearances you have not collected, dimmed, after your own. Click one to preview "
+        .. "it on your character; it is never added to your outfit.\n\nAlso in the tab's Filter menu.")
+
+    Settings.CreateCheckbox(category,
+        Proxy("showMissingSets", Settings.VarType.Boolean, "Show missing sets", UpdateMissing),
+        "Sets tab: also list the sets you have no pieces of yet, dimmed, after your own. Click one to preview "
+        .. "it on your character; it is never added to your outfit.\n\nAlso in the tab's Filter menu.")
+
+    Settings.CreateCheckbox(category,
+        Proxy("collectedCounts", Settings.VarType.Boolean, "Show collected counts",
+            function() if ns.Missing then ns.Missing.UpdateCounts() end end),
+        "Show how much you have collected: \"Head: 42 / 310 collected\" on the Items tab, and \"3/8\" on each "
+        .. "card of the Sets and Custom Sets tabs.")
+
     Button("Reset window size and position", "Reset", function() ns.ResetWindow() end,
         "Forget the saved size and position of the transmog window. Also: /btm reset")
 
