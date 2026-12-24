@@ -90,6 +90,15 @@ Compat.hasCopyTransmog = NotifyInspect ~= nil and CanInspect ~= nil
     and Constants ~= nil and Constants.Transmog ~= nil and Constants.Transmog.NoTransmogID ~= nil
 
 ---------------------------------------------------------------------------
+-- Gamepad interface
+---------------------------------------------------------------------------
+
+-- Is Blizzard's gamepad interface on? Retail then draws and places the transmog page controls differently.
+function Compat.IsGamepadUI()
+    return InputUtil ~= nil and InputUtil.IsGamepadUIEnabled ~= nil and InputUtil.IsGamepadUIEnabled() or false
+end
+
+---------------------------------------------------------------------------
 -- Restrictions (combat / boss encounters)
 ---------------------------------------------------------------------------
 
