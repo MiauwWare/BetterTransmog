@@ -8,12 +8,14 @@
 -- right is the grid's selected index (Reselect).
 --
 -- Icons have no names in game. The names are in the load-on-demand addon BetterTransmog_Icons (about
--- 1 MB), loaded by the first search. They stay one string that is searched directly: no table per icon.
--- Format: see tools/make_iconnames.py. Work is spread over frames by a coroutine that runs in an
+-- 1 MB), loaded by the first search, category or icon tooltip. They stay one string that is searched directly: no table per icon.
+-- Format: see tools/make_iconnames.py. Similar words ("dagger" also finds "knife") and the categories of the
+-- Items and Spells menus are in IconWords.lua. Work is spread over frames by a coroutine that runs in an
 -- OnUpdate only while a search is going on.
 
 local _, ns = ...
 local Compat = ns.Compat
+local IconWords = ns.IconWords
 
 local NAMES_ADDON = "BetterTransmog_Icons"
 local ID_LETTERS = 5       -- an icon's ID in the names: this many capital letters, base 26
@@ -22,10 +24,10 @@ local BUDGET = 0.004       -- seconds of search work per frame
 local TYPING_DELAY = 0.1   -- seconds to wait for the next letter
 
 local FILTERS = {
-    { key = "all", text = "All", width = 44 },
-    { key = "outfit", text = "This outfit", width = 88 },
-    { key = "items", text = "Items", width = 66 },
-    { key = "spells", text = "Spells", width = 66 },
+    { key = "all", text = "All", width = 36 },
+    { key = "outfit", text = "This outfit", width = 72 },
+    { key = "items", text = "Items", all = "All items", width = 92 },   -- all: has a menu of categories
+    { key = "spells", text = "Spells", all = "All spells", width = 92 },
 }
 
 local find, sub, byte, gsub, match, gmatch = string.find, string.sub, string.byte, string.gsub, string.match, string.gmatch
@@ -34,6 +36,7 @@ local strlower, tonumber, type = string.lower, tonumber, type
 local popup, row           -- Blizzard's popup; our row of controls (built on first use)
 local active = false       -- the popup is open with our controls
 local filter = "all"
+local category             -- of the Items or Spells menu (see IconWords.lua), or nil
 local words, wordsKey = {}, ""
 local list                 -- the icons shown while our list is in the grid (nil: Blizzard's list is)
 
@@ -89,16 +92,69 @@ local function ParseWords(text)
     return result
 end
 
--- 1: every word starts a word of the name, 2: every word is somewhere in it, nil: no match.
-local function Rank(name)
-    local rank = 1
-    local spaced = "_" .. name
-    for i = 1, #words do
-        if not find(spaced, "_" .. words[i], 1, true) then
-            if not find(name, words[i], 1, true) then return nil end
-            rank = 2
+local function IsLetter(code)
+    return code ~= nil and code >= 97 and code <= 122
+end
+
+-- Does a word of the name start with `word`? whole: and end with it (a plural s is fine). Numbers are often
+-- stuck to words ("01bracer"), so a word starts and ends wherever the letters do.
+local function HasWord(name, word, whole)
+    local from, to = find(name, word, 1, true)
+    while from do
+        if from == 1 or not IsLetter(byte(name, from - 1)) then
+            if not whole then return true end
+            local after = byte(name, to + 1)
+            if after == 115 then after = byte(name, to + 2) end -- "s"
+            if not IsLetter(after) then return true end
+        end
+        from, to = find(name, word, from + 1, true)
+    end
+    return false
+end
+
+local function HasAnyWord(name, list)
+    for i = 1, #list do
+        if HasWord(name, list[i], true) then return true end
+    end
+    return false
+end
+
+-- list: a category's want or avoid
+local function HasAnyOf(name, list)
+    for i = 1, #list do
+        local word = list[i]
+        if word.inside then
+            if find(name, word.text, 1, true) then return true end
+        elseif HasWord(name, word.text, true) then
+            return true
         end
     end
+    return false
+end
+
+local function InCategory(name)
+    if not HasAnyOf(name, category.want) or HasAnyOf(name, category.avoid) then return false end
+    return category.spell == nil or HasAnyWord(name, IconWords.SPELL_NAMES) == category.spell
+end
+
+-- How well a name fits, by its worst word. 1: a word of the name starts with it, 2: the name has a similar
+-- word, 3: it is somewhere in the name. false: no match, or not in the chosen category.
+local function Rank(name)
+    local rank = 1
+    for i = 1, #words do
+        local word = words[i]
+        if not HasWord(name, word) then
+            local similar = IconWords.GetSimilar(word)
+            if similar and HasAnyWord(name, similar) then
+                if rank < 2 then rank = 2 end
+            elseif find(name, word, 1, true) then
+                rank = 3
+            else
+                return false
+            end
+        end
+    end
+    if category and not InCategory(name) then return false end
     return rank
 end
 
@@ -108,31 +164,63 @@ local function DecodeID(letters)
     return id
 end
 
+local function EncodeID(id)
+    local letters = ""
+    for _ = 1, ID_LETTERS do
+        letters = string.char(65 + id % 26) .. letters
+        id = math.floor(id / 26)
+    end
+    return letters
+end
+
+-- Where the name around position `at` starts: after the previous ID or line break.
+local function NameStart(at)
+    local from = at > LOOK_BACK and at - LOOK_BACK or 1
+    local start = match(sub(names, from, at - 1), ".*[%u\n]()")
+    return start and from + start - 1 or from
+end
+
+-- The name of one icon, or nil. Capital letters only come in IDs, five at a time, so this can't hit half of one.
+local function GetName(id)
+    local idStart = id > 0 and find(names, EncodeID(id), 1, true)
+    return idStart and sub(names, NameStart(idStart), idStart - 1) or nil
+end
+
 local deadline = 0
 local function Breathe()
     if Compat.Now() > deadline then coroutine.yield() end
 end
 
--- All matching icons: { [file ID] = rank }.
+-- What to scan the names for: every match has at least one of these somewhere.
+local function GetSeeds()
+    local seeds = {}
+    if #words > 0 then
+        seeds[1] = words[1]
+        for _, word in ipairs(IconWords.GetSimilar(words[1]) or {}) do seeds[#seeds + 1] = word end
+    else
+        for _, word in ipairs(category.want) do seeds[#seeds + 1] = word.text end
+    end
+    return seeds
+end
+
+-- The rank of every name looked at: { [file ID] = rank, or false for no match }.
 local function FindNames()
     local ranks = {}
     if not names then return ranks end
-    local word = words[1]
-    local pos, n = 1, 0
-    while true do
-        local hit = find(names, word, pos, true)
-        if not hit then break end
-        -- The name around the hit: from after the previous ID (or line break) to its own ID.
-        local idStart = find(names, "%u", hit)
-        if not idStart then break end
-        local from = hit > LOOK_BACK and hit - LOOK_BACK or 1
-        local start = match(sub(names, from, hit - 1), ".*[%u\n]()")
-        start = start and from + start - 1 or from
-        local rank = Rank(sub(names, start, idStart - 1))
-        pos = idStart + ID_LETTERS
-        if rank then ranks[DecodeID(sub(names, idStart, pos - 1))] = rank end
-        n = n + 1
-        if n % 100 == 0 then Breathe() end
+    local n = 0
+    for _, seed in ipairs(GetSeeds()) do
+        local pos = 1
+        while true do
+            local hit = find(names, seed, pos, true)
+            if not hit then break end
+            local idStart = find(names, "%u", hit)
+            if not idStart then break end
+            pos = idStart + ID_LETTERS
+            local id = DecodeID(sub(names, idStart, pos - 1))
+            if ranks[id] == nil then ranks[id] = Rank(sub(names, NameStart(hit), idStart - 1)) end
+            n = n + 1
+            if n % 100 == 0 then Breathe() end
+        end
     end
     return ranks
 end
@@ -172,13 +260,13 @@ end
 
 -- Runs as a coroutine (see Breathe). Returns the icons to show, best matches first, no duplicates.
 local function BuildList()
-    local searching = #words > 0
+    local searching = #words > 0 or category ~= nil
     local ranks = searching and FindNames()
-    local first, second, seen = {}, {}, {}
+    local byRank, seen = { {}, {}, {} }, {}
 
-    local function Add(icons)
-        for i = 1, #icons do
-            local icon = tonumber(icons[i]) or icons[i]
+    local function Add(source)
+        for i = 1, #source do
+            local icon = tonumber(source[i]) or source[i]
             if not seen[icon] then
                 seen[icon] = true
                 local rank = 1
@@ -191,24 +279,28 @@ local function BuildList()
                     end
                 end
                 if type(icon) == "string" and not find(icon, "[\\/]") then icon = [[INTERFACE\ICONS\]] .. icon end
-                if rank == 1 then
-                    first[#first + 1] = icon
-                elseif rank then
-                    second[#second + 1] = icon
+                if rank then
+                    local icons = byRank[rank]
+                    icons[#icons + 1] = icon
                 end
             end
             if i % 200 == 0 then Breathe() end
         end
     end
 
-    if filter ~= "spells" then Add(OutfitIcons()) end
-    if filter == "all" or filter == "spells" then Add(GameIcons(GetLooseMacroIcons, GetMacroIcons)) end
-    if filter == "all" or filter == "items" then Add(GameIcons(GetLooseMacroItemIcons, GetMacroItemIcons)) end
-    for i = 1, #second do
-        first[#first + 1] = second[i]
-        if i % 1000 == 0 then Breathe() end
+    -- A category goes by name, so it looks through everything (see SPELL_NAMES in IconWords.lua).
+    local both = filter == "all" or category ~= nil
+    if both or filter ~= "spells" then Add(OutfitIcons()) end
+    if both or filter == "spells" then Add(GameIcons(GetLooseMacroIcons, GetMacroIcons)) end
+    if both or filter == "items" then Add(GameIcons(GetLooseMacroItemIcons, GetMacroItemIcons)) end
+    local result = byRank[1]
+    for rank = 2, 3 do
+        for i, icon in ipairs(byRank[rank]) do
+            result[#result + 1] = icon
+            if i % 1000 == 0 then Breathe() end
+        end
     end
-    return first
+    return result
 end
 
 ---------------------------------------------------------------------------
@@ -254,7 +346,7 @@ local function ShowList(icons)
 
     if #icons > 0 then
         ShowMessage(nil)
-    elseif #words > 0 and not names then
+    elseif (#words > 0 or category) and not names then
         ShowMessage(namesError)
     elseif #words > 0 then
         ShowMessage("No icons found for \"" .. strtrim(row.Search:GetText()) .. "\""
@@ -293,7 +385,7 @@ local function OnUpdate(_, elapsed)
     wait = wait - elapsed
     if wait > 0 then return end
     if not thread then
-        if #words > 0 then LoadNames() end
+        if #words > 0 or category then LoadNames() end
         thread = coroutine.create(BuildList)
     end
     deadline = Compat.Now() + BUDGET
@@ -324,6 +416,37 @@ local function Update(delay)
 end
 
 ---------------------------------------------------------------------------
+-- Icon names on hover
+---------------------------------------------------------------------------
+
+local hooked = setmetatable({}, { __mode = "k" }) -- the grid's buttons that have our scripts
+
+local function OnIconEnter(button)
+    if not active then return end
+    local icon = button:GetIconTexture()
+    local name = type(icon) == "number" and LoadNames() and GetName(icon)
+    if not name then return end
+    GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+    GameTooltip:SetText((gsub(name, "_", " ")), 1, 1, 1)
+    if #words == 0 then
+        GameTooltip:AddLine("Search for a word of this name to find similar icons.", 1, 0.82, 0, true)
+    end
+    GameTooltip:Show()
+end
+
+local function OnIconLeave(button)
+    if GameTooltip:IsOwned(button) then GameTooltip:Hide() end
+end
+
+-- Blizzard fills (and reuses) a button of the grid.
+local function OnButtonSetup(_, button)
+    if hooked[button] then return end
+    hooked[button] = true
+    button:HookScript("OnEnter", OnIconEnter)
+    button:HookScript("OnLeave", OnIconLeave)
+end
+
+---------------------------------------------------------------------------
 -- Controls
 ---------------------------------------------------------------------------
 
@@ -332,12 +455,13 @@ local function RefreshButtons()
         local selected = button.key == filter
         button.Background:SetColorTexture(1, selected and 0.82 or 1, selected and 0 or 1, selected and 0.3 or 0.08)
         button:SetNormalFontObject(selected and GameFontNormalSmall or GameFontHighlightSmall)
+        button:SetText(selected and category and category.text or button.label)
     end
 end
 
-local function SetFilter(key)
-    if filter == key then return end
-    filter = key
+local function SetFilter(key, newCategory)
+    if filter == key and category == newCategory then return end
+    filter, category = key, newCategory
     RefreshButtons()
     Update()
 end
@@ -351,6 +475,27 @@ local function OnSearchChanged(box)
     Update(TYPING_DELAY)
 end
 
+-- "Items" and "Spells": everything, or one of the categories in the submenus.
+local function SetupCategoryMenu(button, info)
+    local function IsSelected(entry) return filter == info.key and category == (entry or nil) end
+    local function Select(entry) SetFilter(info.key, entry or nil) end
+    button:SetupMenu(function(_, root)
+        root:CreateRadio(info.all, IsSelected, Select, false)
+        for _, group in ipairs(IconWords.GetCategories(info.key)) do
+            local submenu = root:CreateButton(group.text)
+            for _, entry in ipairs(group.entries) do
+                submenu:CreateRadio(entry.text, IsSelected, Select, entry)
+            end
+        end
+    end)
+    local arrow = button:CreateTexture(nil, "ARTWORK")
+    arrow:SetAtlas("common-icon-forwardarrow")
+    arrow:SetSize(6, 9)
+    arrow:SetPoint("RIGHT", -5, 0)
+    arrow:SetRotation(-math.pi / 2)
+    button:GetFontString():SetPoint("CENTER", -6, 0) -- room for the arrow
+end
+
 -- The row under the outfit's name, where Blizzard has "Choose an icon" and its filter menu:
 -- the popup is 525 wide, the row 31 high, the grid starts at y = -97.
 local function CreateRow()
@@ -358,7 +503,7 @@ local function CreateRow()
     row:SetAllPoints()
 
     local search = CreateFrame("EditBox", nil, row, "SearchBoxTemplate")
-    search:SetSize(176, 20)
+    search:SetSize(156, 20)
     search:SetPoint("TOPLEFT", 30, -70)
     search:SetAutoFocus(false)
     search:SetMaxLetters(60)
@@ -374,13 +519,13 @@ local function CreateRow()
     row.Buttons = {}
     local previous
     for i, info in ipairs(FILTERS) do
-        local button = CreateFrame("Button", nil, row)
-        button.key = info.key
+        local button = CreateFrame(info.all and "DropdownButton" or "Button", nil, row)
+        button.key, button.label = info.key, info.text
         button:SetSize(info.width, 20)
         if previous then
             button:SetPoint("LEFT", previous, "RIGHT", 4, 0)
         else
-            button:SetPoint("LEFT", search, "RIGHT", 10, 0)
+            button:SetPoint("LEFT", search, "RIGHT", 8, 0)
         end
         button.Background = button:CreateTexture(nil, "BACKGROUND")
         button.Background:SetAllPoints()
@@ -389,10 +534,14 @@ local function CreateRow()
         highlight:SetColorTexture(1, 1, 1, 0.12)
         button:SetNormalFontObject(GameFontHighlightSmall)
         button:SetText(info.text)
-        button:SetScript("OnClick", function(self)
-            PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-            SetFilter(self.key)
-        end)
+        if info.all then
+            SetupCategoryMenu(button, info)
+        else
+            button:SetScript("OnClick", function(self)
+                PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+                SetFilter(self.key)
+            end)
+        end
         row.Buttons[i] = button
         previous = button
     end
@@ -421,7 +570,7 @@ local function OnPopupShow()
         return
     end
     if not row then CreateRow() end
-    filter, words, wordsKey, list = "all", {}, "", nil
+    filter, category, words, wordsKey, list = "all", nil, {}, "", nil
     row.Search:SetText("")
     ShowMessage(nil)
     RefreshButtons()
@@ -434,6 +583,9 @@ local function OnPopupHide()
     active = false
     StopSearch()
     list = nil
+    for _, button in ipairs(row.Buttons) do
+        if button.CloseMenu and button:IsMenuOpen() then button:CloseMenu() end
+    end
     row:Hide()
 end
 
@@ -450,6 +602,7 @@ ns.OnTransmogLoaded(function(frame)
         return
     end
     popup = p
+    if grid.RunSetup then hooksecurefunc(grid, "RunSetup", OnButtonSetup) end
     popup:HookScript("OnShow", OnPopupShow)
     popup:HookScript("OnHide", OnPopupHide)
     hooksecurefunc(popup, "UpdateStateFromCursorType", RefreshRow)

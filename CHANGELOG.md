@@ -4,8 +4,10 @@
 
 ### New
 
-- **Search for outfit icons.** The window where you name an outfit and pick its icon now has a search box: type a word like `sword` or `helm fire` and only matching icons are left. Icon names are in English.
-- **Quick icon filters** next to it: "This outfit" shows just the icons of the outfit you are looking at, "Items" and "Spells" narrow down the rest. You can turn both off with "Search outfit icons" in the settings.
+- **Search for outfit icons.** The window where you name an outfit and pick its icon now has a search box: type a word like `sword` or `helm fire` and only matching icons are left. It knows similar words too: `dagger` also finds knives, `cloak` finds capes. Icon names are in English.
+- **Icon categories** next to it: "This outfit" shows just the icons of the outfit you are looking at, and the "Items" and "Spells" menus let you browse swords, shoulders, mounts, fire spells, classes and more.
+- **Icon names:** hover over an icon to see its name, so you know what to search for to find similar ones.
+- You can turn all of this off with "Search outfit icons" in the settings.
 
 ## v3.3.4 (2026-12-24)
 

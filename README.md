@@ -21,8 +21,8 @@ Made with love by Miauwware (pookie).
 - **Hide the outfit list** with the arrow on the left of the character preview.
 - **Extended zoom**: zoom the character preview further in and out.
 - **Link outfit**: put a link to the outfit you are working on into chat.
-- **Search outfit icons**: find an outfit's icon by name instead of scrolling through thousands, or show
-  only the icons of the outfit itself, items or spells.
+- **Search outfit icons**: find an outfit's icon by name instead of scrolling through thousands, browse
+  categories like swords, shoulders or fire spells, or show only the icons of the outfit itself.
 - **Settings** button in the title bar.
 
 ### Outfits window (anywhere)
