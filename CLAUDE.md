@@ -23,7 +23,11 @@ Author / credit: **Miauwware (pookie)** — "Made with love by Miauwware (pookie
 3. **Character preview width** (450–900): drag the preview's right edge (splitter; the wardrobe keeps
    its minimum width) or use the setting slider, both applied live and saved to `previewWidth`.
    **Outfit list collapse** button (remembered).
+   **Page select**: `|<  <  Page 3 / 27  >  >|` under every grid; click the number to type a page.
 4. **Extended zoom** on the character preview; **Link outfit** button (chat link of the previewed outfit).
+   **Icon search** in Blizzard's outfit name/icon popup (setting "Search outfit icons", default on): search
+   box (also finds similar words) + All / This outfit / Items / Spells (the last two are menus of categories),
+   and the icon's name on hover. In the popup itself, never a separate window.
 5. **Outfits window** usable anywhere. Each row is two parts, like Blizzard's outfit list: click the
    **icon** = wear (again = take it off), click the **name** = select it and show it in the preview
    (opens the preview if closed). Drag a row to reorder the list (order saved per character), drag it
@@ -41,7 +45,10 @@ Author / credit: **Miauwware (pookie)** — "Made with love by Miauwware (pookie
 8. Works **together with BetterWardrobe** (no overlapping buttons, its tabs reflow too), Plumber and BlizzMove.
    Plumber's "Outfit Collection: Quick Access" is **locked off while "Enhance" is on** (it undoes our layout
    on every open): turned off with a chat line, greyed out in Plumber's settings with the reason.
-9. **As lightweight as possible** (see Performance rules).
+9. **Copy another player's transmog**: "Copy transmog" in players' right-click menus, a button on the inspect
+   window (setting "Copy transmog buttons", default on) and `/btm copy` (target). Opens the look on your own
+   character in **Blizzard's dressing room**; no own window, nothing saved automatically.
+10. **As lightweight as possible** (see Performance rules).
 
 ## Taint (read before touching Window.lua / Layout.lua / Extras.lua)
 
@@ -58,6 +65,14 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
   `SetTexCoord`) on these non-protected frames are fine and are what v2 did too.
 - `UpdateLayouts()` on Blizzard's paged grids is the one Blizzard method we call; only when the
   column/row count or (after a resize ends) the view size changed.
+- Outfit name/icon popup (IconPicker.lua, `TransmogFrame.OutfitPopup`): `C_TransmogOutfitInfo.AddNewOutfit` is
+  marked `HasRestrictions` in the API docs, so assume it fails when tainted and keep the Okay path clean. Okay reads only `popup.mode`,
+  `popup.outfitData`, the name box's text and `SelectedIconButton:GetIconTexture()` (widget state, carries no
+  taint). We never write or call anything that writes the first two, never call `Show`/`Hide`/`OkayButton_OnClick`
+  on the popup, and never call its `SetIconFilter*` or `iconDataProvider:SetIconTypes` (they write
+  `iconFilter`/`requestedIconTypes`). What our calls do taint: the `IconSelector` grid (`getSelectionByIndex`,
+  `selectedIndex`, its scroll box) and the "current icon" text's layout; nothing Okay reads. Nothing is touched
+  until the player searches or filters; Blizzard's `OnShow` installs its own list again each time.
 - Changing the displayed outfit is **protected** (`ChangeDisplayedOutfit`, `ClearDisplayedOutfit`,
   `ChangeToOutfit` → ADDON_ACTION_FORBIDDEN from addon code; the API docs don't say so). The Outfits
   window's rows are plain frames with two buttons: `row.Action` (the icon) is a
@@ -95,6 +110,14 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
   filled (rows keep fixed anchors, only their contents/attributes change); the drag ghost and insertion
   line are non-secure frames nothing secure anchors to. Leaving the list column mid-drag calls
   `PickupOutfit` (drag to action bars). The window's OnHide (also at combat start) cancels the drag.
+- Copy transmog (CopyTransmog.lua): menu entries only through `Menu.ModifyMenu` (Blizzard runs it in a
+  `securecallfunction`, the unit menu's own entries stay clean). `DressUpItemTransmogInfoList` opens
+  `DressUpFrame` with `ShowUIPanel`, which refuses addon code in combat (`CheckProtectedFunctionsAllowed`)
+  and while dead: check first, never in combat. Inspect data is one shared client buffer
+  (`GetInspectItemTransmogInfoList` = whoever was inspected last): read it inside `INSPECT_READY` with the
+  matching GUID, inspect only on a click, never call `ClearInspectPlayer`, never inspect somebody else while
+  `InspectFrame`/`PlayerSpellsFrame` shows inspect data. `UnitGUID`/`UnitName` can be secret there.
+  Blizzard's own "View in Dressing Room" button exists on both clients but is hidden on Forever.
 - Missing appearances (Missing.lua): Blizzard's item card selects on click, and its arrow keys / "page to the
   selected appearance" walk every grid element and may select `element.appearanceInfo` with any usable source,
   **collected or not**. So our cards have their own template key (own pool, own click handler), and our item
@@ -163,10 +186,48 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
   one view, paging controls present) ends at the paging controls' TOP minus `yPadding`; captured and
   restored like the other regions.
 
+## Page select (PageSelect.lua)
+
+- Built per `PagingControls` at its grid's first OnShow. Grids are found by scanning TabContent's children at
+  load, on the wardrobe's OnShow and after `AddNamedTab` (post-hook; other addons' tabs). A `SetTab`
+  post-hook misses tab clicks: `SetTabSystem` captured the original function in a closure.
+- Only for stock controls: exactly 3 layout children and no `PageInput`/`FirstPageButton`/`LastPageButton`
+  (BetterWardrobe's own controls have those; it also hides the Items tab's stock ones, ours with them).
+- Our buttons are children **without a `layoutIndex`**: `AddLayoutChildren` skips them, so the controls'
+  size, which the grid's view is anchored to, does not change. No `ignoreInLayout` needed.
+- Post-hook on `Layout` (the last call in `UpdateControls`; also runs on show): syncs our buttons and
+  re-anchors Blizzard's arrows and page number inside the same width (Blizzard's order is number, <, >). The
+  whole row moves right when the Items tab's `WeaponSheatheDropdown` or `SecondaryAppearanceToggle`
+  would touch it: by offsetting those children, never by moving `PagingControls` (the view hangs on it).
+- Pages change only through `PagingControls:SetCurrentPage`; like `UpdateLayouts` this runs Blizzard's grid
+  code from ours, nothing protected. While typing, `PageText` is hidden by alpha, not `Hide` (layout skips
+  hidden regions). `GLOBAL_MOUSE_DOWN` is registered only while typing.
+- Off with Blizzard's gamepad interface (`Compat.IsGamepadUI`): Retail's `SetUpPagingArt` restyles and moves
+  the controls there. First/last art = the arrow's own textures plus a 2 px bar.
+
+## Icon picker (IconPicker.lua)
+
+- Our row (search box at (30,-70), 156 px; four filter buttons up to x = 498) replaces Blizzard's "Choose an icon"
+  text and filter dropdown (y -66 to -97 of the 525 px popup). Those are hidden again after each
+  `UpdateStateFromCursorType` (it shows them); the row hides while Blizzard's drop area shows. Off in gamepad mode.
+- All + no search = Blizzard's own list (`popup:GetIconByIndex`), untouched when the popup opens. Else our list:
+  the outfit's icons in slot order (not for Spells), then `GetLooseMacroIcons` + `GetMacroIcons`, then
+  `GetLooseMacroItemIcons` + `GetMacroItemIcons` (they fill a table with file IDs, or names for loose files),
+  without duplicates. Kept only while the popup is open. Order: every typed word starts a word of the name, then
+  similar words, then anywhere in the name.
+- Similar words and categories: data in `IconWords.lua`. A word starts/ends where the letters do (`01bracer`).
+  Categories go by **name**, over both of Blizzard's icon lists: many ability icons are filed like items. After
+  changing them, check which names a category really gets (e.g. `belt_robe_…` is no chest).
+- Items/Spells are bare `DropdownButton` intrinsics (`SetupMenu`). Icon tooltips: `HookScript` on the grid's buttons
+  after its `RunSetup`; the first hover loads the names.
+- Names: `BetterTransmog_Icons/IconNames.lua`, **GENERATED** by `tools/make_iconnames.py` from the client's
+  `ManifestInterfaceData` table (via wago.tools; the community listfile has no licence, don't use it). One 1 MB string
+  for both clients, searched in place with plain `find`; "inv_" is left out of the names and ignored in searches.
+
 ## Performance rules
 
 - Zero work while idle: no OnUpdate, no tickers. (Exceptions only while the user interacts: minimap
-  button, preview width handle and Outfits row-reorder ghost OnUpdate while dragging (the grid reflows
+  button, preview width handle and Outfits row-reorder ghost OnUpdate while dragging, and the icon search while it runs (4 ms per frame) (the grid reflows
   only on column/row changes during the drag, exactly on release); the Outfits window listens to its
   events only while shown.)
 - Nothing is built at load except the event frame and the settings category. Transmog hooks are
@@ -191,18 +252,23 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 
 | File | Responsibility |
 |---|---|
-| `BetterTransmog.toc` | Metadata, SavedVariables, supported clients, compartment functions, load order (Compat → Core → Window → Layout → Grid → ForeverAppearances (Forever only, `[AllowLoadGameType camelot]`) → Missing → Extras → Integrations → OutfitPreview → Outfits → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
+| `BetterTransmog.toc` | Metadata, SavedVariables, supported clients, compartment functions, load order (Compat → Core → Window → Layout → PageSelect → Grid → ForeverAppearances (Forever only, `[AllowLoadGameType camelot]`) → Missing → Extras → IconWords → IconPicker → Integrations → OutfitPreview → Outfits → CopyTransmog → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
 | `Compat.lua` | Per-client differences (see Multi-client design), incl. `CreatePanelFrame` (modern `DefaultPanelFlatTemplate` window or classic fallback, used by every window; sets `TitleText`, `CloseButton` and the `inset*` margins). Loaded first; no events, no frames at load. |
 | `Core.lua` | DB defaults + v2 migration, event bus (`ns.RegisterEvent`), `ns.OnTransmogLoaded`, `ns.Print`, `ns.Clamp`, slash commands (`ns.RunCommand`), conditional `/rl`. |
 | `Window.lua` | Sessions, move/resize handles, bounds, position re-apply hooks, `ns.Window.Refresh/UpdateBounds/IsActive/IsSizing`, `ns.ResetWindow`. |
 | `Layout.lua` | Fluid anchors (apply/revert), preview width, background crop, outfit list collapse, grid reflow (`ns.Layout.Apply/Revert/Refresh/ScheduleReflow/MinWidth/DefaultWidth`). |
+| `PageSelect.lua` | Page select (works with "Enhance" on or off; no setting). See Page select. |
 | `Grid.lua` | Shared by features that change what the Items/Sets grids list (`ns.Grid.Register/SetActive/IsActive/Refresh`): post-hooks each grid's `SetDataProvider`, filters Blizzard's elements and/or appends new ones (filters get `element.real` if an extra element has it), keeps the page. Leaves the grid alone while no feature is active. |
 | `Missing.lua` | "Show missing" on the Items/Sets tabs (`ns.Missing.Update`), preview on the character + its banner, tooltips with sources, collected counts (`ns.Missing.UpdateCounts`). With `ns.AppearanceList`: adds what Forever leaves out, does its search and source filter itself, and counts what the tab can show (own + missing of that armor type). |
 | `ForeverAppearances.lua` | **GENERATED** by `tools/make_appearances.py` from the client's tables (wago.tools): `ns.AppearanceList`, the appearance and source IDs per category (format in the script's docstring). Items without client data are not in it. Never edit by hand. |
 | `Extras.lua` | Extended zoom (`ns.HookExtendedZoom`, `ns.RefreshZoom`; keeps Blizzard's starting zoom distance, re-applied after the scene's reset button), Link outfit button (`ns.UpdateLinkButton`), title-bar settings cog. |
+| `IconPicker.lua` | Search box, quick filters, category menus and icon tooltips in Blizzard's outfit name/icon popup (see Icon picker). |
+| `IconWords.lua` | Its data: similar words, categories, which names are spells (`ns.IconWords`). |
+| `BetterTransmog_Icons/` | Load-on-demand addon with the icon names, loaded by the first search, category or icon hover (`.pkgmeta` `move-folders` makes it a top-level folder in the zip; in dev, junction `AddOns/BetterTransmog_Icons` to it). Same `## Interface` line as the main TOC. |
 | `Integrations.lua` | BlizzMove hand-off (once, `db.blizzMoveHandled`); Plumber lock (`ns.UpdatePlumberLock`): while "Enhance" is on, its `TransmogOutfitSelect` module is turned off in `PlumberDB` at `PLAYER_LOGIN` (chat line) and greyed out in its settings panel via the module's own `getOverrideState`/`descriptionFunc`; why BetterWardrobe needs no code. |
 | `OutfitPreview.lua` | Outfits window's collapsible preview (`ns.OutfitPreview`: `Attach/SetShown/IsOpen/Select/GetPreviewedID/GetLink`); a `PanningModelSceneMixinTemplate` scene with Blizzard's transmog scene 290, built on first open. Uses `ns.Layout.FitBackground` and `ns.HookExtendedZoom`. |
 | `Outfits.lua` | Outfits window (`ns.ShowOutfits/ToggleOutfits`): `DefaultPanelFlatTemplate` (classic template fallback), list column 300 px drawn like Blizzard's outfit list (`transmog-outfit-*` atlases: spell-frame icon + card rows, dark column, divider lines; color fallbacks when an atlas is missing), Blizzard's `MinimalScrollBar` via `ScrollUtil.InitScrollFrameWithScrollBar` shown only while the list overflows (wheel-only fallback), grows by the preview's width while it is open. |
+| `CopyTransmog.lua` | Copy another player's transmog (`ns.CopyTransmog.Start(unit, guid)`, `ns.CopyTargetTransmog`, `ns.UpdateCopyButton`): unit menu entries, inspect window button (created when `Blizzard_InspectUI` loads), inspect request (one at a time, 5 s timeout), dressing room (undress, put on, retry pieces that return `DataPending`). |
 | `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`) + `BetterTransmog_OnAddonCompartment*` globals. |
 | `ChangelogData.lua` | **GENERATED** from `CHANGELOG.md` by `tools/make_changelog.py`. Never edit by hand. |
 | `Changelog.lua` | What's new window (`ns.ShowChangelog/ToggleChangelog`); after an update: one chat line, or the window if `showWhatsNew` (default **off**). |
@@ -216,7 +282,7 @@ Shared state lives on the addon namespace `ns`; `_G.BetterTransmog` is a public 
 ## Saved data
 
 `BetterTransmogAccountDB` (account-wide):
-- Settings: `enhanceWindow`, `rememberPosition`, `previewWidth`, `extendedZoom`, `linkButton`, `showMissingItems`, `showMissingSets`, `collectedCounts`, `showMinimap`, `showWhatsNew`.
+- Settings: `enhanceWindow`, `rememberPosition`, `previewWidth`, `extendedZoom`, `linkButton`, `copyTransmog`, `iconSearch`, `showMissingItems`, `showMissingSets`, `collectedCounts`, `showMinimap`, `showWhatsNew`.
 - UI state (no settings row): `outfitListCollapsed`, `minimapAngle`, `window` (`left`, `top`, `width`,
   `height`), `outfitsWindow` (incl. `preview` = panel open; `nil` counts as open, only `false` keeps it closed), `outfitOrder` (`[UnitGUID("player")]` =
   list of outfitIDs; outfits not in it follow in Blizzard's order), `changelogWindow`, `lastSeenVersion`, `blizzMoveHandled`.
@@ -228,7 +294,7 @@ Shared state lives on the addon namespace `ns`; `_G.BetterTransmog` is a public 
 
 ## Slash commands
 
-`/btm` or `/bettertransmog` → Outfits window (also `outfits`) · `settings` · `changelog` · `reset` (window
+`/btm` or `/bettertransmog` → Outfits window (also `outfits`) · `copy` (target's transmog) · `settings` · `changelog` · `reset` (window
 size/position) · `help`. `/bt` was dropped after v3.0.0 (Bartender uses it).
 `/rl` reloads the UI, only registered when no other addon owns `/rl` at login.
 

@@ -112,6 +112,11 @@ local function BuildSettings()
         Proxy("linkButton", Settings.VarType.Boolean, "Link outfit button", ns.UpdateLinkButton),
         "A button on the character preview that puts a link to the outfit you are looking at into chat.")
 
+    Settings.CreateCheckbox(category,
+        Proxy("iconSearch", Settings.VarType.Boolean, "Search outfit icons"),
+        "Adds a search box, quick filters and categories where you pick an outfit's name and icon, and shows an "
+        .. "icon's name when you hover over it. Used the next time you open it.")
+
     local function UpdateMissing() if ns.Missing then ns.Missing.Update() end end
     Settings.CreateCheckbox(category,
         Proxy("showMissingItems", Settings.VarType.Boolean, "Show missing appearances", UpdateMissing),
@@ -131,6 +136,15 @@ local function BuildSettings()
 
     Button("Reset window size and position", "Reset", function() ns.ResetWindow() end,
         "Forget the saved size and position of the transmog window. Also: /btm reset")
+
+    -- Other players -----------------------------------------------------------
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Other players"))
+
+    Settings.CreateCheckbox(category,
+        Proxy("copyTransmog", Settings.VarType.Boolean, "Copy transmog buttons", ns.UpdateCopyButton),
+        "Adds \"Copy transmog\" to the right-click menu of other players and to the inspect window. It shows their "
+        .. "look on your character in the dressing room, where you can save it as a custom set.\n\n"
+        .. "/btm copy does the same for your target, also when this is off.")
 
     -- Outfits -----------------------------------------------------------------
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Outfits"))
