@@ -103,8 +103,14 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
   preview's actor and restores it on `RefreshSlots`, on another choice, or when clicked again.
 - `C_TransmogCollection.SetUncollectedShown` is shared with the Collections window (Forever's turns it off):
   set only while the Items tab shows missing ones, restored on hide/logout, never set from the collection or
-  search events it fires itself. On Forever it does return uncollected entries to addons (measured: Head 307
-  entries, 213 uncollected, `GetCategoryTotal` 307), but `GetAllSets()` returned one set only.
+  search events it fires itself.
+- **Forever hides which appearances are missing** (on purpose, see the "Camelot" comments in Blizzard's UI):
+  `GetCategoryAppearances` gives most of them `visualID` 0 or leaves them out, `GetAppearanceSources` is nil for
+  them, and `GetCategoryTotal` mixes all armor types (measured, cloth heads: 107 zero, 38 own, 4 missing; total
+  307). `GetSourceInfo(sourceID)` and dressing a model do work. So `ForeverAppearances.lua` brings the IDs, our
+  cards override the Blizzard card methods that ask for an appearance's items (`UnlistedCard`), and such a visual
+  ID must **never** reach `element.appearanceInfo`: Blizzard's `GetAnAppearanceSourceFromVisual` raises an error
+  for it. Never show `visualID` 0. `GetAllSets()` returned one set only.
 - Secret values (12.0+): `C_Spell.GetSpellCooldown` can return secrets in combat. Check
   `Compat.IsSecret(v)` **before** testing, comparing or doing maths with such values.
 - Settings rows: custom row templates inherit no Blizzard row template/mixin and declare no XML scripts.
@@ -185,13 +191,14 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 
 | File | Responsibility |
 |---|---|
-| `BetterTransmog.toc` | Metadata, SavedVariables, supported clients, compartment functions, load order (Compat → Core → Window → Layout → Grid → Missing → Extras → Integrations → OutfitPreview → Outfits → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
+| `BetterTransmog.toc` | Metadata, SavedVariables, supported clients, compartment functions, load order (Compat → Core → Window → Layout → Grid → ForeverAppearances (Forever only, `[AllowLoadGameType camelot]`) → Missing → Extras → Integrations → OutfitPreview → Outfits → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
 | `Compat.lua` | Per-client differences (see Multi-client design), incl. `CreatePanelFrame` (modern `DefaultPanelFlatTemplate` window or classic fallback, used by every window; sets `TitleText`, `CloseButton` and the `inset*` margins). Loaded first; no events, no frames at load. |
 | `Core.lua` | DB defaults + v2 migration, event bus (`ns.RegisterEvent`), `ns.OnTransmogLoaded`, `ns.Print`, `ns.Clamp`, slash commands (`ns.RunCommand`), conditional `/rl`. |
 | `Window.lua` | Sessions, move/resize handles, bounds, position re-apply hooks, `ns.Window.Refresh/UpdateBounds/IsActive/IsSizing`, `ns.ResetWindow`. |
 | `Layout.lua` | Fluid anchors (apply/revert), preview width, background crop, outfit list collapse, grid reflow (`ns.Layout.Apply/Revert/Refresh/ScheduleReflow/MinWidth/DefaultWidth`). |
 | `Grid.lua` | Shared by features that change what the Items/Sets grids list (`ns.Grid.Register/SetActive/IsActive/Refresh`): post-hooks each grid's `SetDataProvider`, filters Blizzard's elements and/or appends new ones (filters get `element.real` if an extra element has it), keeps the page. Leaves the grid alone while no feature is active. |
-| `Missing.lua` | "Show missing" on the Items/Sets tabs (`ns.Missing.Update`), preview on the character + its banner, tooltips with sources, collected counts (`ns.Missing.UpdateCounts`). |
+| `Missing.lua` | "Show missing" on the Items/Sets tabs (`ns.Missing.Update`), preview on the character + its banner, tooltips with sources, collected counts (`ns.Missing.UpdateCounts`). With `ns.AppearanceList`: adds what Forever leaves out, does its search and source filter itself, and counts what the tab can show (own + missing of that armor type). |
+| `ForeverAppearances.lua` | **GENERATED** by `tools/make_appearances.py` from the client's tables (wago.tools): `ns.AppearanceList`, the appearance and source IDs per category (format in the script's docstring). Items without client data are not in it. Never edit by hand. |
 | `Extras.lua` | Extended zoom (`ns.HookExtendedZoom`, `ns.RefreshZoom`; keeps Blizzard's starting zoom distance, re-applied after the scene's reset button), Link outfit button (`ns.UpdateLinkButton`), title-bar settings cog. |
 | `Integrations.lua` | BlizzMove hand-off (once, `db.blizzMoveHandled`); Plumber lock (`ns.UpdatePlumberLock`): while "Enhance" is on, its `TransmogOutfitSelect` module is turned off in `PlumberDB` at `PLAYER_LOGIN` (chat line) and greyed out in its settings panel via the module's own `getOverrideState`/`descriptionFunc`; why BetterWardrobe needs no code. |
 | `OutfitPreview.lua` | Outfits window's collapsible preview (`ns.OutfitPreview`: `Attach/SetShown/IsOpen/Select/GetPreviewedID/GetLink`); a `PanningModelSceneMixinTemplate` scene with Blizzard's transmog scene 290, built on first open. Uses `ns.Layout.FitBackground` and `ns.HookExtendedZoom`. |

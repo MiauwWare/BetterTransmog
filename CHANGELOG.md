@@ -4,8 +4,8 @@
 
 ### New
 
-- **Show missing appearances and sets.** Tick "Show missing" in the Filter menu of the Items or Sets tab to also see what you have not collected yet, dimmed, after your own. Hover one to see where it comes from, click it to preview it on your character. It is never added to your outfit. Off by default. (WoW Forever has hardly any sets, so there it's mostly about single items.)
-- **Collected counts.** The Items tab shows how much you have of the current slot ("Head: 42 / 310 collected"), and every card in the Sets and Custom Sets tabs shows its own count ("3/8"). Can be turned off in the settings.
+- **Show missing appearances and sets.** Tick "Show missing" in the Filter menu (called Sources on WoW Forever's Items tab) of the Items or Sets tab to also see what you have not collected yet, dimmed, after your own. Hover one to see where it comes from, click it to preview it on your character. It is never added to your outfit. Off by default. WoW Forever hides most missing appearances from addons, so there BetterTransmog brings its own list. A few items the game itself can't show yet are left out.
+- **Collected counts.** The Items tab shows how much you have of the current slot ("Head: 42 / 310 collected"; on WoW Forever for the armor type you are looking at), and every card in the Sets and Custom Sets tabs shows its own count ("3/8"). Can be turned off in the settings.
 
 ## v3.3.4 (2026-12-24)
 

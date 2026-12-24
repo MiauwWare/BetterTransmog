@@ -8,8 +8,8 @@ function ns.GetChangelogData()
 	return {
 		{ version = "Unreleased", date = nil, blocks = {
 			{ "h", "New" },
-			{ "li", 1, "|cffffd100Show missing appearances and sets.|r Tick \"Show missing\" in the Filter menu of the Items or Sets tab to also see what you have not collected yet, dimmed, after your own. Hover one to see where it comes from, click it to preview it on your character. It is never added to your outfit. Off by default. (WoW Forever has hardly any sets, so there it's mostly about single items.)" },
-			{ "li", 1, "|cffffd100Collected counts.|r The Items tab shows how much you have of the current slot (\"Head: 42 / 310 collected\"), and every card in the Sets and Custom Sets tabs shows its own count (\"3/8\"). Can be turned off in the settings." },
+			{ "li", 1, "|cffffd100Show missing appearances and sets.|r Tick \"Show missing\" in the Filter menu (called Sources on WoW Forever's Items tab) of the Items or Sets tab to also see what you have not collected yet, dimmed, after your own. Hover one to see where it comes from, click it to preview it on your character. It is never added to your outfit. Off by default. WoW Forever hides most missing appearances from addons, so there BetterTransmog brings its own list. A few items the game itself can't show yet are left out." },
+			{ "li", 1, "|cffffd100Collected counts.|r The Items tab shows how much you have of the current slot (\"Head: 42 / 310 collected\"; on WoW Forever for the armor type you are looking at), and every card in the Sets and Custom Sets tabs shows its own count (\"3/8\"). Can be turned off in the settings." },
 		} },
 		{ version = "v3.3.4", date = "2026-12-24", blocks = {
 			{ "h", "Fixed" },
