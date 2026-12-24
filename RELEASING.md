@@ -94,7 +94,7 @@ addon thinks it is on. `/reload`, and check at least:
 - [ ] Esc > Options > AddOns > BetterTransmog opens; searching "transmog" / "outfit" / "zoom" finds
       the settings.
 - [ ] With **BetterWardrobe**: no overlapping buttons; its tabs reflow when resizing; its UI toggle works.
-- [ ] With **Plumber**: its outfit picker (no NPC) still opens small; at the NPC our layout applies.
+- [ ] With **Plumber**: with "Outfit Collection: Quick Access" on, log in: one chat line, it is off and greyed out in `/plumber` with the reason; no help button at the NPC. Turn off "Enhance": it can be turned on again; turn "Enhance" back on: off again, asks for a reload.
 - [ ] With **BlizzMove**: one chat note; BlizzMove no longer moves the transmog window.
 - [ ] Anything specific to the changes in this release.
 
