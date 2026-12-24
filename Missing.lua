@@ -515,8 +515,10 @@ local function CompareItems(a, b)
     return a.visualID > b.visualID
 end
 
+-- (visualID 0: Forever lists a placeholder no item belongs to; Blizzard's card raises an error for it.)
 local function IsMissingItem(info)
     return not info.isCollected and not info.alwaysShowItem and not info.isHideVisual
+        and info.visualID ~= nil and info.visualID ~= 0
 end
 
 -- With no collected appearance to stand in, leave out the outfit's own (an item you sold back, say):
