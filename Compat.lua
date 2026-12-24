@@ -91,6 +91,22 @@ function Compat.CanLinkOutfits()
     return true
 end
 
+-- Copying another player's transmog (CopyTransmog.lua): inspect them, then Blizzard's dressing room.
+Compat.INSPECT_ADDON = "Blizzard_InspectUI" -- load-on-demand (InspectFrame)
+Compat.hasCopyTransmog = NotifyInspect ~= nil and CanInspect ~= nil
+    and C_TransmogCollection ~= nil and C_TransmogCollection.GetInspectItemTransmogInfoList ~= nil
+    and DressUpItemTransmogInfoList ~= nil
+    and Constants ~= nil and Constants.Transmog ~= nil and Constants.Transmog.NoTransmogID ~= nil
+
+---------------------------------------------------------------------------
+-- Gamepad interface
+---------------------------------------------------------------------------
+
+-- Is Blizzard's gamepad interface on? Retail then draws and places the transmog page controls differently.
+function Compat.IsGamepadUI()
+    return InputUtil ~= nil and InputUtil.IsGamepadUIEnabled ~= nil and InputUtil.IsGamepadUIEnabled() or false
+end
+
 ---------------------------------------------------------------------------
 -- Restrictions (combat / boss encounters)
 ---------------------------------------------------------------------------
