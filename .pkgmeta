@@ -1,5 +1,9 @@
 package-as: BetterTransmog
 
+# The color data is a separate load-on-demand addon (WoW only loads top-level folders).
+move-folders:
+  BetterTransmog/BetterTransmog_Colors: BetterTransmog_Colors
+
 manual-changelog:
   filename: CHANGELOG.md
   markup-type: markdown

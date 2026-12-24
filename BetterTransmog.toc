@@ -18,6 +18,8 @@ Core.lua
 Window.lua
 Layout.lua
 Grid.lua
+ColorData.lua
+ColorSearch.lua
 Extras.lua
 Integrations.lua
 OutfitPreview.lua

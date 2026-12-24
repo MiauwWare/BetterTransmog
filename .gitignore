@@ -3,6 +3,7 @@
 *.zip
 
 # Local tooling
+tools/colors/cache/
 .venv/
 .vscode/
 .idea/

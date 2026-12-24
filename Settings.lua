@@ -112,6 +112,11 @@ local function BuildSettings()
         Proxy("linkButton", Settings.VarType.Boolean, "Link outfit button", ns.UpdateLinkButton),
         "A button on the character preview that puts a link to the outfit you are looking at into chat.")
 
+    Settings.CreateCheckbox(category,
+        Proxy("colorSearch", Settings.VarType.Boolean, "Color search", ns.UpdateColorSearch),
+        "A color button next to the filter of the Items and Sets tabs: show only appearances of a color, or ones "
+        .. "that match your outfit. Also adds \"Find similar colors\" to the right-click menu of appearances and sets.")
+
     Button("Reset window size and position", "Reset", function() ns.ResetWindow() end,
         "Forget the saved size and position of the transmog window. Also: /btm reset")
 

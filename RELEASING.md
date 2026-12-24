@@ -66,7 +66,9 @@ git merge <feature-branch>
 
 Test on **both** clients: `_forever_/Interface/AddOns/BetterTransmog` and `_retail_/Interface/AddOns/BetterTransmog`
 (copy the folder, or link it: `mklink /J` from an admin prompt). `/btm help` prints which client the
-addon thinks it is on. `/reload`, and check at least:
+addon thinks it is on. The color search needs its data addon next to it, like in the release zip:
+link `AddOns/BetterTransmog_Colors` to `BetterTransmog/BetterTransmog_Colors` too (then restart the game).
+`/reload`, and check at least:
 
 - [ ] No Lua errors on login or `/reload` (turn on `/console scriptErrors 1`).
 - [ ] At a transmogrifier: drag the title bar to move the window, drag the bottom-right corner to
@@ -80,6 +82,9 @@ addon thinks it is on. `/reload`, and check at least:
 - [ ] Resizing from tall to short: the last row of the grid never overlaps the page buttons.
 - [ ] Collapse/expand the outfit list (red button at the top-left of the preview); the Situations tab still fits.
 - [ ] Extended zoom: the mouse wheel zooms further in and out. Link outfit puts a link in chat.
+- [ ] Color search (Items and Sets tabs): the color button sits between the search box and the filter, also at the
+      narrowest window. A swatch filters the grid; "Match my outfit", "Exact color..." and right-click > "Find
+      similar colors" work; right-clicking the button shows everything again.
 - [ ] Settings cog in the title bar opens the settings without closing the transmog window.
 - [ ] Turn "Enhance the transmog window" off and on while it is open: it switches between Blizzard's
       layout and ours without errors.
@@ -211,6 +216,9 @@ One TOC, one zip. `BetterTransmog.toc` lists every client it supports on one lin
 
 Add it to the line (keep the previous one while a patch rolls out, or for a live PTR), test on that client,
 and release a patch version. Remove numbers that are no longer live.
+
+Do the same in `BetterTransmog_Colors/BetterTransmog_Colors.toc`, and rebuild the color data when the patch adds
+items (AGENTS.md > Color data).
 
 Client-specific code lives only in `Compat.lua` (see AGENTS.md > Multi-client design).
 

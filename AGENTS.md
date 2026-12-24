@@ -38,6 +38,12 @@ Author / credit: **Miauwware (pookie)** — "Made with love by Miauwware (pookie
    Plumber's "Outfit Collection: Quick Access" is **locked off while "Enhance" is on** (it undoes our layout
    on every open): turned off with a chat line, greyed out in Plumber's settings with the reason.
 9. **As lightweight as possible** (see Performance rules).
+10. **Search by color** (setting "Color search", default on) in the Items and Sets tabs: a color button left of the
+   Filter button opens a popup with 14 swatches, "Match my outfit" (colors of the previewed outfit without the slot
+   being picked), "Exact color..." (Blizzard's color picker) and a match closeness slider (not for swatches);
+   right-click an appearance/set > "Find similar colors". One choice for both tabs, kept while switching slots and
+   tabs, cleared when the window closes. Appearances without color data are hidden, the "hide slot" card stays,
+   weapon enchants are never filtered, an empty result says so.
 
 ## Taint (read before touching Window.lua / Layout.lua / Extras.lua)
 
@@ -93,6 +99,10 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
   `PickupOutfit` (drag to action bars). The window's OnHide (also at combat start) cancels the drag.
 - Secret values (12.0+): `C_Spell.GetSpellCooldown` can return secrets in combat. Check
   `Compat.IsSecret(v)` **before** testing, comparing or doing maths with such values.
+- Color search: "Find similar colors" is added with `Menu.ModifyMenu` to Blizzard's own card menus
+  (`MENU_WARDROBE_ITEMS_MODEL_FILTER`, shared with the Collections window, so check the card's collection frame;
+  `MENU_TRANSMOG_SETS_MODEL_FILTER`). The search boxes are moved 28 px left with `SetPoint` to fit the button
+  (not in Retail's gamepad layout, where the button is hidden).
 - Settings rows: custom row templates inherit no Blizzard row template/mixin and declare no XML scripts.
 
 ## Window sessions (Window.lua)
@@ -157,6 +167,23 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 - Changelog data is wrapped in `ns.GetChangelogData()` (built on first open); the window renders only
   the selected version from pooled font strings.
 
+## Color data (`BetterTransmog_Colors`, tools/colors)
+
+- **Our own data**, computed from the game's models and textures by `tools/colors/make_colors.py`; never use another
+  addon's color data. Load-on-demand companion addon in this repo; `.pkgmeta` `move-folders` makes it a top-level
+  folder in the zip. In dev, `AddOns/BetterTransmog_Colors` must be a junction to `BetterTransmog/BetterTransmog_Colors`
+  (`mklink /J`). Its `## Interface:` line must match the main TOC's.
+- One file per client: Retail and Forever share almost no appearance IDs (ItemAppearance.ID = `visualID`).
+  Regenerate both after a game patch with new items (needs both clients installed; numpy; a few minutes):
+  `python tools/colors/make_colors.py --install "d:/World of Warcraft" --product wow` (and `wowf`).
+- Pipeline: ItemAppearance → ItemDisplayInfo → body textures (ItemDisplayInfoMaterialRes, weighted by body area and
+  alpha) + model textures (ItemDisplayInfoModelMatRes; the M2's own triangles say which texture parts show and how
+  much; set models are cut down to the slot's geosets) → clustered in OKLab, at most 3 colors with shares. The tables
+  are CSV exports from wago.tools (cached), textures come read-only from the local install. Forever's root file lists
+  most textures twice; the entry with content flag 0x1 is not installed, the other one is used.
+- `ColorData.lua` finds an appearance by binary search in the packed string (format: make_colors.py docstring) and
+  compares colors with lightness divided out, because textures are painted with a lot of shadow.
+
 ## Multi-client design
 
 - **`Compat.lua` is the only file that knows which client it runs on** (`flavor`/`isRetail`/`isForever`/
@@ -171,12 +198,15 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 
 | File | Responsibility |
 |---|---|
-| `BetterTransmog.toc` | Metadata, SavedVariables, supported clients, compartment functions, load order (Compat → Core → Window → Layout → Grid → Extras → Integrations → OutfitPreview → Outfits → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
+| `BetterTransmog.toc` | Metadata, SavedVariables, supported clients, compartment functions, load order (Compat → Core → Window → Layout → Grid → ColorData → ColorSearch → Extras → Integrations → OutfitPreview → Outfits → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
 | `Compat.lua` | Per-client differences (see Multi-client design), incl. `CreatePanelFrame` (modern `DefaultPanelFlatTemplate` window or classic fallback, used by every window; sets `TitleText`, `CloseButton` and the `inset*` margins). Loaded first; no events, no frames at load. |
 | `Core.lua` | DB defaults + v2 migration, event bus (`ns.RegisterEvent`), `ns.OnTransmogLoaded`, `ns.Print`, `ns.Clamp`, slash commands (`ns.RunCommand`), conditional `/rl`. |
 | `Window.lua` | Sessions, move/resize handles, bounds, position re-apply hooks, `ns.Window.Refresh/UpdateBounds/IsActive/IsSizing`, `ns.ResetWindow`. |
 | `Layout.lua` | Fluid anchors (apply/revert), preview width, background crop, outfit list collapse, grid reflow (`ns.Layout.Apply/Revert/Refresh/ScheduleReflow/MinWidth/DefaultWidth`). |
 | `Grid.lua` | Shared by features that change what the Items/Sets grids list (`ns.Grid.Register/SetActive/IsActive/Refresh`): post-hooks each grid's `SetDataProvider`, filters Blizzard's elements and/or appends new ones, keeps the page. Leaves the grid alone while no feature is active. |
+| `ColorData.lua` | Loads and reads the packed color data (`ns.BT.AddColorData`), color space, named swatches, palettes and matching (`ns.ColorData`). No UI. |
+| `ColorSearch.lua` | Color search UI and Grid filter: color button, popup, color picker, menu entries, "nothing found" message (`ns.UpdateColorSearch`). |
+| `BetterTransmog_Colors/` | Load-on-demand color data addon; `Colors_*.lua` are **GENERATED** by `tools/colors/make_colors.py`. |
 | `Extras.lua` | Extended zoom (`ns.HookExtendedZoom`, `ns.RefreshZoom`; keeps Blizzard's starting zoom distance, re-applied after the scene's reset button), Link outfit button (`ns.UpdateLinkButton`), title-bar settings cog. |
 | `Integrations.lua` | BlizzMove hand-off (once, `db.blizzMoveHandled`); Plumber lock (`ns.UpdatePlumberLock`): while "Enhance" is on, its `TransmogOutfitSelect` module is turned off in `PlumberDB` at `PLAYER_LOGIN` (chat line) and greyed out in its settings panel via the module's own `getOverrideState`/`descriptionFunc`; why BetterWardrobe needs no code. |
 | `OutfitPreview.lua` | Outfits window's collapsible preview (`ns.OutfitPreview`: `Attach/SetShown/IsOpen/Select/GetPreviewedID/GetLink`); a `PanningModelSceneMixinTemplate` scene with Blizzard's transmog scene 290, built on first open. Uses `ns.Layout.FitBackground` and `ns.HookExtendedZoom`. |
@@ -189,13 +219,13 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 | `art/` | Screenshots for the CurseForge page. Not shipped. |
 | `.pkgmeta`, `.github/workflows/release.yml`, `CHANGELOG.md`, `RELEASING.md` | Packaging/release (how-to: `RELEASING.md`). |
 
-Shared state lives on the addon namespace `ns`; `_G.BetterTransmog` is a public handle (currently empty).
+Shared state lives on the addon namespace `ns`; `_G.BetterTransmog` is a public handle (`AddColorData`, for the data addon).
 
 ## Saved data
 
 `BetterTransmogAccountDB` (account-wide):
-- Settings: `enhanceWindow`, `rememberPosition`, `previewWidth`, `extendedZoom`, `linkButton`, `showMinimap`, `showWhatsNew`.
-- UI state (no settings row): `outfitListCollapsed`, `minimapAngle`, `window` (`left`, `top`, `width`,
+- Settings: `enhanceWindow`, `rememberPosition`, `previewWidth`, `extendedZoom`, `linkButton`, `colorSearch`, `showMinimap`, `showWhatsNew`.
+- UI state (no settings row): `colorCloseness` (slider in the color popup), `outfitListCollapsed`, `minimapAngle`, `window` (`left`, `top`, `width`,
   `height`), `outfitsWindow` (incl. `preview` = panel open; `nil` counts as open, only `false` keeps it closed), `outfitOrder` (`[UnitGUID("player")]` =
   list of outfitIDs; outfits not in it follow in Blizzard's order), `changelogWindow`, `lastSeenVersion`, `blizzMoveHandled`.
 - v2 migration (`MigrateV2` in Core.lua, runs while v2 keys exist, then deletes them):
