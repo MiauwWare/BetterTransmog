@@ -1,5 +1,9 @@
 package-as: BetterTransmog
 
+# The icon names are a separate load-on-demand addon (WoW only loads top-level folders).
+move-folders:
+  BetterTransmog/BetterTransmog_Icons: BetterTransmog_Icons
+
 manual-changelog:
   filename: CHANGELOG.md
   markup-type: markdown
