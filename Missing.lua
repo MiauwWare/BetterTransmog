@@ -14,6 +14,11 @@
 -- shared with the Collections window, so it is only changed while the Items tab shows missing
 -- appearances, and put back after.
 --
+-- WoW FOREVER hides which appearances you are missing: its list has most of them as visual ID 0, or not at
+-- all. It does answer for a single one, so there ForeverAppearances.lua brings the IDs ("unlisted" below) and
+-- the client says whether you have them. For those Blizzard's card can't be used as it is: it asks for the
+-- appearance's items, which the client doesn't give either, and raises an error.
+--
 -- TAINT: post-hooks only, no fields written on Blizzard frames. Called on Blizzard objects: the grid's
 -- SetElementTemplateData (with a copy of its templates plus ours), model methods of the preview's
 -- actor, and SetShown on the Sets tab's filter / search / "no sets" text.
@@ -71,11 +76,26 @@ local function SourceName(source)
     return source.name, true
 end
 
+-- (The client leaves name and quality out until it has loaded the item; asking for the item loads it.)
+local function SourceInfo(sourceID)
+    local info = Collection.GetSourceInfo(sourceID)
+    if info and not info.name and info.itemID and C_Item and C_Item.GetItemInfo then
+        local name, _, quality = C_Item.GetItemInfo(info.itemID)
+        info.name, info.quality = name, info.quality or quality
+    end
+    return info
+end
+
 -- The items that give an appearance, best first (Blizzard's order).
-local function ItemSources(tab, visualID)
+local function ItemSources(tab, appearance)
+    if appearance.sources then
+        local sources = {}
+        for _, sourceID in ipairs(appearance.sources) do sources[#sources + 1] = SourceInfo(sourceID) end
+        return sources
+    end
     local location, category = tab:GetTransmogLocation(), tab:GetActiveCategory()
     local sources = location and category
-        and Collection.GetAppearanceSources(visualID, category, location:GetData()) or {}
+        and Collection.GetAppearanceSources(appearance.visualID, category, location:GetData()) or {}
     if #sources > 1 then CollectionWardrobeUtil.SortSources(sources) end
     return sources
 end
@@ -185,9 +205,10 @@ end
 
 local loader -- waits for item data: the preview, its banner and the tooltip in view
 local tooltipCard
+local undressed = {} -- [card] = true: unlisted cards whose item is still loading
 
 local function UpdateLoader()
-    local wanted = tooltipCard ~= nil or (current ~= nil and (current.waiting or current.unnamed))
+    local wanted = tooltipCard ~= nil or next(undressed) ~= nil or (current ~= nil and (current.waiting or current.unnamed))
     if wanted and not loader then
         loader = CreateFrame("Frame")
         loader:SetScript("OnEvent", function() Missing.OnItemData() end)
@@ -195,8 +216,10 @@ local function UpdateLoader()
     if loader then
         if wanted then
             loader:RegisterEvent("TRANSMOG_COLLECTION_ITEM_UPDATE")
+            loader:RegisterEvent("GET_ITEM_INFO_RECEIVED")
         else
             loader:UnregisterEvent("TRANSMOG_COLLECTION_ITEM_UPDATE")
+            loader:UnregisterEvent("GET_ITEM_INFO_RECEIVED")
         end
     end
 end
@@ -310,7 +333,7 @@ local function PreviewItem(card)
         return
     end
 
-    local source = ItemSources(tab, info.visualID)[1]
+    local source = ItemSources(tab, info)[1]
     if not source then return end
     local sourceID = source.sourceID
     local secondary = location:IsSecondary()
@@ -335,7 +358,7 @@ local function PreviewItem(card)
         end
         return PutOn(actor, slot, look) == DATA_PENDING
     end, function()
-        local latest = Collection.GetSourceInfo(sourceID) or source
+        local latest = SourceInfo(sourceID) or source
         local name, known = SourceName(latest)
         return name, SourceText(latest), known
     end)
@@ -360,6 +383,13 @@ function Missing.OnItemData()
         if current.unnamed then UpdateBanner() end
     end
     if tooltipCard then Missing.ShowTooltip(tooltipCard) end
+    if next(undressed) then
+        local cards = undressed
+        undressed = {}
+        for card in pairs(cards) do
+            if card.elementData and card:IsShown() then card:UpdateItem() end -- (puts itself back if still loading)
+        end
+    end
     UpdateLoader()
 end
 
@@ -379,7 +409,7 @@ local function ItemTooltip(tab, info)
         if source and source ~= "" then GameTooltip:AddLine(source, 1, 1, 1, true) end
         return true
     end
-    local sources, complete = ItemSources(tab, info.visualID), true
+    local sources, complete = ItemSources(tab, info), true
     GameTooltip:SetText(sources[1] and SourceName(sources[1]) or NOT_COLLECTED or "Not collected")
     if sources[1] then GameTooltip:AddLine(NOT_COLLECTED or "Not collected", 0.6, 0.6, 0.6) end
     if #sources == 1 then
@@ -473,8 +503,69 @@ local function SetCardKey(card, key)
     dims[card].texture:SetShown(not (current and current.key == key))
 end
 
+-- Blizzard's methods of an item card, for appearances the client gives no items for (info.sources is ours).
+local UnlistedCard = {}
+
+local function UnlistedInfo(card)
+    local info = card.elementData and card.elementData.appearanceInfo
+    return info and info.sources and info or nil
+end
+
+function UnlistedCard:UpdateCamera()
+    local info = UnlistedInfo(self)
+    if not info then return TransmogItemModelMixin.UpdateCamera(self) end
+    local tab = self.elementData.collectionFrame
+    local location = tab:GetTransmogLocation()
+    self.cameraID = nil
+    if not location then return end
+    local secondary = location:GetSlotName() == "SHOULDERSLOT" and tab:HasActiveSecondaryAppearance()
+    self.cameraID = Collection.GetAppearanceCameraIDBySource(info.sources[1],
+        TransmogUtil.GetCameraVariation(location, secondary))
+end
+
+function UnlistedCard:UpdateItemBorder()
+    if not UnlistedInfo(self) then return TransmogItemModelMixin.UpdateItemBorder(self) end
+    self.StateTexture:Hide() -- never the outfit's
+    self.PendingFrame.Anim:Stop()
+    self.PendingFrame:Hide()
+end
+
+function UnlistedCard:UpdateItem()
+    undressed[self] = nil
+    local info = UnlistedInfo(self)
+    if not info then return TransmogItemModelMixin.UpdateItem(self) end
+    local category = self.elementData.collectionFrame:GetActiveCategory()
+    if category and category <= Enum.TransmogCollectionType.Feet then
+        local reason = Enum.ItemTryOnReason and Enum.ItemTryOnReason.DataPending or 3
+        if self:TryOn(info.sources[1]) == reason then
+            undressed[self] = true
+            UpdateLoader()
+        end
+    else
+        self:SetItemAppearance(info.visualID)
+    end
+    self:UpdateItemBorder()
+    self.FavoriteVisual:Hide()
+    self.HideVisual:Hide()
+    self.WarnVisual:Hide()
+    self.NewVisual:Hide()
+end
+
+function UnlistedCard:GetAppearanceLink()
+    local info = UnlistedInfo(self)
+    if not info then return TransmogItemModelMixin.GetAppearanceLink(self) end
+    local source = Collection.GetAppearanceSourceInfo(info.sources[1])
+    return source and source.itemLink
+end
+
 local function Item_Init(card, element)
-    if not dims[card] then SetUpCard(card, Item_OnMouseDown, DIM_ITEM) end
+    if not dims[card] then
+        SetUpCard(card, Item_OnMouseDown, DIM_ITEM)
+        if ns.AppearanceList then
+            for name, method in pairs(UnlistedCard) do card[name] = method end
+        end
+    end
+    undressed[card] = nil
     local real = element.real
     TransmogItemModelMixin.Init(card, real)
     local location = real.collectionFrame:GetTransmogLocation()
@@ -501,6 +592,155 @@ local function AddTemplate(tab, key, data)
 end
 
 ---------------------------------------------------------------------------
+-- Appearances the client does not list (WoW Forever, see the top)
+---------------------------------------------------------------------------
+
+local DIGIT = {} -- [character code] = value
+do
+    local digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
+    for i = 1, #digits do DIGIT[digits:byte(i)] = i - 1 end
+end
+local ANY, MAIN_ONLY, OFF_ONLY = 0, 5, 6 -- kinds in the list; 1-4 are the armor types
+
+local unlisted = {}      -- ["category:armor type:slot"] = { appearance info with .sources, ... }
+local collectedByID = {} -- [visualID] = bool, until the collection changes
+
+-- The armor type the tab shows: "Head (Cloth)". nil for weapons, cloaks...
+local function ArmorType(tab)
+    local Option = Enum.TransmogOutfitSlotOption
+    local slotData = tab:GetSelectedSlotCallback()
+    local option = slotData and slotData.currentOptionInfo and slotData.currentOptionInfo.type
+    if not (Option and option) then return nil end
+    return option == Option.ArmorCloth and 1 or option == Option.ArmorLeather and 2
+        or option == Option.ArmorMail and 3 or option == Option.ArmorPlate and 4 or nil
+end
+
+local function ReadList(category, armorType, slot)
+    local list, byID = {}, {}
+    local packed = ns.AppearanceList[category]
+    if not packed then return list end
+    local _, _, classID = UnitClass("player")
+    local classBit = 2 ^ ((classID or 1) - 1)
+    for a, b, c, d, e, f, g, kind, who in packed:gmatch("(%S)(%S)(%S)(%S)(%S)(%S)(%S)(%S)(%S)") do
+        kind, who = DIGIT[kind:byte()], DIGIT[who:byte()]
+        local fits
+        if kind == MAIN_ONLY then
+            fits = slot ~= OFF_HAND
+        elseif kind == OFF_ONLY then
+            fits = slot ~= MAIN_HAND
+        else
+            fits = kind == ANY or armorType == nil or kind == armorType
+        end
+        if fits and (who == 0 or math.floor(ns.AppearanceList.classes[who] / classBit) % 2 == 1) then
+            local visualID = (DIGIT[a:byte()] * 64 + DIGIT[b:byte()]) * 64 + DIGIT[c:byte()]
+            local sourceID = ((DIGIT[d:byte()] * 64 + DIGIT[e:byte()]) * 64 + DIGIT[f:byte()]) * 64 + DIGIT[g:byte()]
+            local info = byID[visualID]
+            if not info then
+                -- The fields of Blizzard's TransmogCategoryAppearanceInfo.
+                info = { visualID = visualID, isCollected = false, isFavorite = false, isHideVisual = false,
+                    canDisplayOnPlayer = true, uiOrder = 0, exclusions = 0, isUsable = true, hasRequiredHoliday = false,
+                    hasActiveRequiredHoliday = false, minIlvl = 0, isValidForEquippedItem = true, sources = {} }
+                byID[visualID] = info
+                list[#list + 1] = info
+            end
+            info.sources[#info.sources + 1] = sourceID
+        end
+    end
+    return list
+end
+
+local function IsCollected(info)
+    local collected = collectedByID[info.visualID]
+    if collected == nil then
+        local known = Collection.GetAppearanceInfoBySource(info.sources[1])
+        collected = known ~= nil and known.appearanceIsCollected or false
+        for i = 1, collected and 0 or #info.sources do
+            local source = Collection.GetSourceInfo(info.sources[i])
+            if source and source.isCollected then collected = true end
+        end
+        collectedByID[info.visualID] = collected
+    end
+    return collected
+end
+
+local function ListKey(tab)
+    return tab:GetActiveCategory() .. ":" .. (ArmorType(tab) or 0) .. ":" .. (tab:GetTransmogLocation():GetSlotID() or 0)
+end
+
+-- What is missing for the slot in view, by our list; nil where the client lists everything itself.
+local function Unlisted(tab)
+    local location, category = tab:GetTransmogLocation(), tab:GetActiveCategory()
+    if not (ns.AppearanceList and location and category) or location:IsIllusion() then return nil end
+    local key = ListKey(tab)
+    if not unlisted[key] then unlisted[key] = ReadList(category, ArmorType(tab), location:GetSlotID()) end
+    local list = {}
+    for _, info in ipairs(unlisted[key]) do
+        if not IsCollected(info) then list[#list + 1] = info end
+    end
+    return list
+end
+
+-- The client's search and source filter only cover what it lists. Item names it has not loaded yet are asked
+-- for, and the list is built again when they arrive.
+local nameLoader
+local asked, waitingFor = {}, 0 -- [itemID] = true while waiting, false after
+
+local function OnItemName(_, _, itemID)
+    if not asked[itemID] then return end
+    asked[itemID] = false
+    waitingFor = waitingFor - 1
+    if waitingFor <= 0 then nameLoader:UnregisterEvent("ITEM_DATA_LOAD_RESULT") end
+    if nameLoader.queued then return end
+    nameLoader.queued = true
+    C_Timer.After(0.2, function()
+        nameLoader.queued = false
+        if itemsTab:IsVisible() and itemsTab.SearchBox and itemsTab.SearchBox:GetText() ~= "" then ns.Grid.Refresh() end
+    end)
+end
+
+local function AskForName(itemID)
+    if asked[itemID] ~= nil or not (C_Item and C_Item.RequestLoadItemDataByID) then return end
+    if not nameLoader then
+        nameLoader = CreateFrame("Frame")
+        nameLoader:SetScript("OnEvent", OnItemName)
+    end
+    if waitingFor <= 0 then
+        waitingFor = 0
+        nameLoader:RegisterEvent("ITEM_DATA_LOAD_RESULT")
+    end
+    asked[itemID] = true
+    waitingFor = waitingFor + 1
+    C_Item.RequestLoadItemDataByID(itemID)
+end
+
+local function AllSourceTypes()
+    return not Collection.AreAllSourceTypeFiltersChecked or Collection.AreAllSourceTypeFiltersChecked()
+end
+
+local function FilterUnlisted(tab, list)
+    local text = tab.SearchBox and strtrim(tab.SearchBox:GetText() or ""):lower() or ""
+    local allTypes = AllSourceTypes()
+    if text == "" and allTypes then return list end
+    local result = {}
+    for _, info in ipairs(list) do
+        local keep = false
+        for _, sourceID in ipairs(info.sources) do
+            local source = Collection.GetSourceInfo(sourceID)
+            if source and (allTypes or not source.sourceType or Collection.IsSourceTypeFilterChecked(source.sourceType)) then
+                local name = text ~= "" and (source.name or C_Item.GetItemNameByID(source.itemID))
+                if text == "" or (name and name:lower():find(text, 1, true)) then
+                    keep = true
+                elseif not name then
+                    AskForName(source.itemID)
+                end
+            end
+        end
+        if keep then result[#result + 1] = info end
+    end
+    return result
+end
+
+---------------------------------------------------------------------------
 -- Missing items (and weapon illusions)
 ---------------------------------------------------------------------------
 
@@ -515,27 +755,38 @@ local function CompareItems(a, b)
     return a.visualID > b.visualID
 end
 
--- (visualID 0: Forever lists a placeholder no item belongs to; Blizzard's card raises an error for it.)
+-- (visualID 0: how Forever lists most of what you are missing.)
 local function IsMissingItem(info)
     return not info.isCollected and not info.alwaysShowItem and not info.isHideVisual
         and info.visualID ~= nil and info.visualID ~= 0
 end
 
--- With no collected appearance to stand in, leave out the outfit's own (an item you sold back, say):
--- Blizzard's arrow keys only move when they find it in the grid.
+-- What the outfit has in the slot in view: is there anything, and its visual ID if the client tells.
+-- With no collected appearance to stand in, that one is left out (an item you sold back, say): Blizzard's
+-- arrow keys only move when they find it in the grid.
 local function OutfitVisual(tab)
     local slotData = tab:GetSelectedSlotCallback()
     local location = slotData and slotData.transmogLocation
-    if not location then return nil end
+    if not location then return false, nil end
     local info = C_TransmogOutfitInfo.GetViewedOutfitSlotInfo(location:GetSlot(), location:GetType(),
         slotData.currentOptionInfo.type)
-    if not info or info.transmogID == None() then return nil end
+    if not info or info.transmogID == None() then return false, nil end
     if location:IsIllusion() then
         local illusion = Collection.GetIllusionInfo(info.transmogID)
-        return illusion and illusion.visualID
+        return true, illusion and illusion.visualID
     end
     local appearance = Collection.GetAppearanceInfoBySource(info.transmogID)
-    return appearance and appearance.appearanceID
+    return true, appearance and appearance.appearanceID
+end
+
+-- Unlisted appearances always need a stand-in: Blizzard's walk through the grid raises an error for an
+-- appearance the client gives no items for. While a search hides all your own, the last one seen will do.
+local standIns = {} -- [key as in `unlisted`] = appearance info
+
+local function RememberedStandIn(tab)
+    local info = standIns[ListKey(tab)]
+    return info and Collection.GetAppearanceSources(info.visualID, tab:GetActiveCategory(),
+        tab:GetTransmogLocation():GetData()) and info or nil
 end
 
 -- Every click on an appearance rebuilds the grid; the sorted list is kept while it has the same entries.
@@ -554,15 +805,29 @@ local function MissingItems(kind, tab, base)
             break
         end
     end
-    local skip = not standIn and OutfitVisual(tab) or nil
+    local extra = Unlisted(tab)
+    if extra then
+        itemsSupported = true
+        if standIn then standIns[ListKey(tab)] = standIn else standIn = RememberedStandIn(tab) end
+    end
+    local worn, skip = false, nil
+    if not standIn then worn, skip = OutfitVisual(tab) end
+    if worn then extra = nil end -- (the walk only happens while the outfit has something in this slot)
 
-    local count, hash = 0, skip or 0
+    local missing, listed = {}, {}
+    local count, hash = 0, 0
+    local function Add(info)
+        count = count + 1
+        missing[count] = info
+        hash = (hash * 31 + info.visualID) % 1000000007
+    end
     for i = 1, #entries do
         local info = entries[i]
-        if IsMissingItem(info) and info.visualID ~= skip then
-            count = count + 1
-            hash = (hash * 31 + info.visualID) % 1000000007
-        end
+        listed[info.visualID or 0] = true
+        if IsMissingItem(info) and info.visualID ~= skip then Add(info) end
+    end
+    for _, info in ipairs(extra and FilterUnlisted(tab, extra) or {}) do
+        if not listed[info.visualID] then Add(info) end
     end
     if count == 0 then return nil end
     if not tab:GetTransmogLocation():IsIllusion() then itemsSupported = true end
@@ -570,15 +835,12 @@ local function MissingItems(kind, tab, base)
     local list = itemCache.list
     if not (list and itemCache.count == count and itemCache.hash == hash) then
         list = {}
-        for i = 1, #entries do
-            local info = entries[i]
-            if IsMissingItem(info) and info.visualID ~= skip then
-                list[#list + 1] = {
-                    templateKey = ITEMS,
-                    collectionFrame = tab,
-                    real = { templateKey = ITEMS, appearanceInfo = info, collectionFrame = tab },
-                }
-            end
+        for i = 1, count do
+            list[i] = {
+                templateKey = ITEMS,
+                collectionFrame = tab,
+                real = { templateKey = ITEMS, appearanceInfo = missing[i], collectionFrame = tab },
+            }
         end
         table.sort(list, CompareItems)
         itemCache.list, itemCache.count, itemCache.hash = list, count, hash
@@ -737,6 +999,30 @@ local function CountColor(collected, total)
 end
 
 local slotCount
+local unlistedCounts = {} -- [key as in `unlisted`] = { collected, total }, for while a search or filter hides a part
+
+-- Forever's own totals mix all armor types and count what nobody can see: count what the tab can show.
+local function CountUnlisted(missing)
+    local key = ListKey(itemsTab)
+    if not HasSearchText(itemsTab) and AllSourceTypes() then
+        local collected, total, seen = 0, 0, {}
+        for _, info in ipairs(itemsTab.itemCollectionEntries or {}) do
+            if info.isCollected and info.isUsable and not info.isHideVisual then
+                collected, total = collected + 1, total + 1
+            elseif IsMissingItem(info) then
+                total = total + 1
+                seen[info.visualID] = true
+            end
+        end
+        for _, info in ipairs(missing) do
+            if not seen[info.visualID] then total = total + 1 end
+        end
+        unlistedCounts[key] = { collected, total }
+    end
+    local counts = unlistedCounts[key]
+    if not counts then return nil end
+    return "", counts[1], counts[2]
+end
 
 local function ActiveSlotCount()
     local location, category = itemsTab:GetTransmogLocation(), itemsTab:GetActiveCategory()
@@ -751,6 +1037,8 @@ local function ActiveSlotCount()
         end
         return WEAPON_ENCHANTMENT or "", collected, total
     end
+    local missing = Unlisted(itemsTab)
+    if missing then return CountUnlisted(missing) end
     if not (Collection.GetCategoryTotal and Collection.GetCategoryCollectedCount) then return nil end
     -- The whole category, whatever the search box and the filters say.
     return Collection.GetCategoryInfo(category) or "", Collection.GetCategoryCollectedCount(category),
@@ -776,7 +1064,7 @@ local function UpdateSlotCount()
         slotCount:SetPoint("TOPRIGHT")
         slotCount:SetJustifyH("RIGHT")
     end
-    -- (Forever has no names for the categories.)
+    -- (Forever has no names for the categories; the tab's title says it.)
     slotCount:SetText((name ~= "" and name .. ": " or "") .. ("%d / %d collected"):format(collected, total))
     slotCount:SetTextColor(CountColor(collected, total))
     local title = itemsTab.ActiveSlotTitle
@@ -947,6 +1235,9 @@ ns.OnTransmogLoaded(function(frame)
         if setsTab then SetUpSets() end
     end
 
+    if ns.AppearanceList then
+        ns.RegisterEvent("TRANSMOG_COLLECTION_UPDATED", function() wipe(collectedByID) end)
+    end
     hooksecurefunc(itemsTab, "SetCollectionEntries", UpdateSlotCount)
     itemsTab:HookScript("OnSizeChanged", UpdateSlotCount)
     WatchCards(tc.SetsFrame)
