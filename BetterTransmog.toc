@@ -21,6 +21,8 @@ PageSelect.lua
 Grid.lua
 ForeverAppearances.lua [AllowLoadGameType camelot]
 Missing.lua
+ColorData.lua
+ColorSearch.lua
 Extras.lua
 IconWords.lua
 IconPicker.lua

@@ -12,6 +12,12 @@
 - You can turn all of this off with "Search outfit icons" in the settings.
 - **Show missing appearances and sets.** Tick "Show missing" in the Filter menu (called Sources on WoW Forever's Items tab) of the Items or Sets tab to also see what you have not collected yet, dimmed, after your own. Hover one to see where it comes from, click it to preview it on your character. It is never added to your outfit. Off by default. WoW Forever hides most missing appearances from addons, so there BetterTransmog brings its own list. A few items the game itself can't show yet are left out.
 - **Collected counts.** The Items tab shows how much you have of the current slot ("Head: 42 / 310 collected"; on WoW Forever for the armor type you are looking at), and every card in the Sets and Custom Sets tabs shows its own count ("3/8"). Can be turned off in the settings.
+- **Search by color** in the Items and Sets tabs. The new color button next to the filter shows only appearances of the color you pick:
+  - **Swatches**: 14 colors, one click each.
+  - **Match my outfit**: finds what goes with the colors of the outfit in the character preview.
+  - **Exact color**: pick any shade with the color wheel, and choose how close the match has to be.
+  - **Find similar colors**: right-click an appearance or a set. The color stays active when you switch to another slot.
+- Right-click the color button to show everything again. You can turn the feature off in the settings ("Color search").
 
 ## v3.3.4 (2026-12-24)
 

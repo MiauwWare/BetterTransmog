@@ -28,6 +28,8 @@ Made with love by Miauwware (pookie).
 - **Link outfit**: put a link to the outfit you are working on into chat.
 - **Search outfit icons**: find an outfit's icon by name instead of scrolling through thousands, browse
   categories like swords, shoulders or fire spells, or show only the icons of the outfit itself.
+- **Search by color**: the color button next to the filter finds appearances and sets by color, by an exact
+  shade, or matching the outfit you are wearing in the preview. Right-click an appearance to find similar colors.
 - **Settings** button in the title bar.
 
 ### Outfits window (anywhere)

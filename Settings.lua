@@ -134,6 +134,11 @@ local function BuildSettings()
         "Show how much you have collected: \"Head: 42 / 310 collected\" on the Items tab, and \"3/8\" on each "
         .. "card of the Sets and Custom Sets tabs.")
 
+    Settings.CreateCheckbox(category,
+        Proxy("colorSearch", Settings.VarType.Boolean, "Color search", ns.UpdateColorSearch),
+        "A color button next to the filter of the Items and Sets tabs: show only appearances of a color, or ones "
+        .. "that match your outfit. Also adds \"Find similar colors\" to the right-click menu of appearances and sets.")
+
     Button("Reset window size and position", "Reset", function() ns.ResetWindow() end,
         "Forget the saved size and position of the transmog window. Also: /btm reset")
 
