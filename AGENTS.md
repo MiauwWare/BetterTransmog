@@ -309,9 +309,11 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 | `CopyTransmog.lua` | Copy another player's transmog (`ns.CopyTransmog.Start(unit, guid)`, `ns.CopyTargetTransmog`, `ns.UpdateCopyButton`): unit menu entries, inspect window button (created when `Blizzard_InspectUI` loads), inspect request (one at a time, 5 s timeout), dressing room (undress, put on, retry pieces that return `DataPending`). |
 | `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`) + `BetterTransmog_OnAddonCompartment*` globals. |
 | `ChangelogData.lua` | **GENERATED** from `CHANGELOG.md` by `tools/make_changelog.py`. Never edit by hand. |
-| `Changelog.lua` | What's new window (`ns.ShowChangelog/ToggleChangelog`): one line per change, details (and picture) on click, everything since the player's last version merged after an update; "All versions" is one list, indented by major > minor > patches; the same file in all of Miauwware's addons except `COMMAND`; after an update the window opens once, or one chat line if `showWhatsNew` is off (default **on**; turned on once for existing players by `TurnOnWhatsNew` in Core.lua, never again after that). |
+| `Changelog.lua` | What's new window (`ns.ShowChangelog/ToggleChangelog`): one line per change, details (and picture) on click, everything since the player's last version merged after an update; "All versions" is one flat list, newest first; the same file in all of Miauwware's addons except `COMMAND`; after an update the window opens once, or one chat line if `showWhatsNew` is off (default **on**; turned on once for existing players by `TurnOnWhatsNew` in Core.lua, never again after that). |
 | `Settings.xml` / `Settings.lua` | Credit row template, settings category, copy-link popup, `ns.OpenSettings`. |
 | `media/logo.blp` | In-game icon (`## IconTexture`, minimap button). Shipped. |
+| `README.md` | Short on purpose: what it is, one line per main feature, links. Only changes for a big new feature. Not the place for details. |
+| `docs/GUIDE.md` | How every feature, command and setting works **now**. Update it when behavior changes. Not shipped. |
 | `art/` | Screenshots for the CurseForge page. Not shipped. |
 | `.pkgmeta`, `.github/workflows/release.yml`, `CHANGELOG.md`, `RELEASING.md` | Packaging/release (how-to: `RELEASING.md`). |
 
@@ -346,7 +348,8 @@ push a release, and never push to `main`, without the user's explicit go-ahead f
 Feeds CurseForge/Wago (`.pkgmeta` manual-changelog) and the in-game What's new window via the generated
 `ChangelogData.lua`. Write notes for players, in the supported Markdown subset (see the script's
 docstring): `## vX.Y.Z (date)`, `### New/Improved/Fixed/Removed`, `-` bullets (2-space nesting),
-paragraphs, `**bold**`, `` `code` ``. No images. New work goes under `## Unreleased`. Always regenerate
+paragraphs, `**bold**`, `` `code` ``. The script adds the picture links below the notes itself; never write them by hand, and never
+move or rename a released picture in `media/whats-new/` (CurseForge loads them from the main branch). New work goes under `## Unreleased`. Always regenerate
 after editing (`python tools/make_changelog.py`).
 
 Each note is one line in the window: `- **Name.** One short sentence.` Everything after that sentence, and nested

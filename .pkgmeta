@@ -16,4 +16,5 @@ ignore:
   - .gitignore
   - .pkgmeta
   - art
+  - docs
   - tools

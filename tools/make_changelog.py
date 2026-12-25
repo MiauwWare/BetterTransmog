@@ -4,8 +4,8 @@
 CHANGELOG.md is the ONLY place release notes are written. It is also what CurseForge shows
 (.pkgmeta manual-changelog). Run this after editing it:
 
-    python tools/make_changelog.py           # rewrite ChangelogData.lua
-    python tools/make_changelog.py --check   # exit 1 if ChangelogData.lua is out of date
+    python tools/make_changelog.py           # rewrite ChangelogData.lua, add missing pictures to CHANGELOG.md
+    python tools/make_changelog.py --check   # exit 1 if either is out of date
 
 In GitHub Actions on a tag push, --check also requires that the newest version heading equals the
 tag (so a release can't ship with "## Unreleased" or a forgotten heading).
@@ -18,7 +18,8 @@ without a name is shown as plain text.
 Pictures and icons go by the name in lower case with dashes ("Search by color" -> search-by-color):
     media/whats-new/<name>.jpg      shown in the opened row (tools/whats_new_pictures.py makes them)
     tools/whats_new_icons.json      {"<name>": <the icon's file ID>}, for rows under New
-Both are optional.
+Both are optional. This script also puts the picture below its note in CHANGELOG.md, for CurseForge and GitHub: never
+write picture links by hand. They point at the main branch, so don't move or rename pictures that were released.
 
 Supported Markdown (keep notes to this subset):
     # Title                     ignored
@@ -27,6 +28,7 @@ Supported Markdown (keep notes to this subset):
     ### New / Improved / Fixed  a section inside a version
     - item                      bullet; indent by 2 spaces per nesting level; wrapped lines continue it
     plain text                  a paragraph
+    ![text](url)              a picture on its own line: left out in game
     **bold**  `code`  [text](url)  inline formatting (bold = gold, code = light blue, links = text)
 
 No dependencies; Python 3.8+.
@@ -50,6 +52,7 @@ BULLET_RE = re.compile(r"^(?P<indent>\s*)[-*+]\s+(?P<text>.*)$")
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 # "**Name.** text", "**Name:** text", "**Name**: text" (not bold words that just start a sentence)
 NAME_RE = re.compile(r"^\*\*(?P<name>[^*]+?)(?:(?P<end>[.!?:])\*\*|\*\*(?P<colon>:))(?:\s+(?P<text>.*))?$")
+IMAGE_RE = re.compile(r"^\s*!\[[^\]]*\]\([^)]*\)\s*$")
 SENTENCE_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"'`*(/])")
 
 BOLD_COLOR = "ffd100"
@@ -129,6 +132,8 @@ def parse(markdown):
             flush_para()
             bullet = None
             continue
+        if IMAGE_RE.match(line):
+            continue  # the window shows its own copy (add_media)
         if line.startswith("# ") and not line.startswith("## "):
             continue  # document title
 
@@ -197,6 +202,32 @@ def add_media(releases):
     return sorted((pictures | set(icons)) - used)
 
 
+def with_pictures(markdown):
+    """CHANGELOG.md with every picture below the first line of its note (the newest note with that name)."""
+    tocs = sorted(ROOT.glob("*.toc"))
+    base = "https://raw.githubusercontent.com/MiauwWare/%s/main/media/whats-new/" % (tocs[0].stem if tocs else ROOT.name)
+    left = {p.stem for p in PICTURES.glob("*.jpg")}
+    lines, out = markdown.split("\n"), []
+    i = 0
+    while i < len(lines):
+        out.append(lines[i])
+        m = NAME_RE.match(lines[i][2:]) if lines[i].startswith("- ") else None
+        i += 1
+        if not m or slug(m.group("name")) not in left:
+            continue
+        left.remove(slug(m.group("name")))
+        while i < len(lines) and lines[i][:1].isspace() and lines[i].strip() and not BULLET_RE.match(lines[i]):
+            out.append(lines[i])  # the rest of a wrapped note
+            i += 1
+        url = base + slug(m.group("name")) + ".jpg"
+        end = next((k for k in range(i, len(lines)) if lines[k][:1] in ("-", "#")), len(lines))
+        if not any(url in line for line in lines[i:end]):
+            out += ["", "  ![%s](%s)" % (m.group("name"), url)]
+            if i < len(lines) and lines[i].strip():
+                out.append("")
+    return "\n".join(out)
+
+
 def lua_string(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
 
@@ -254,7 +285,10 @@ def check_tag(releases):
 
 def main():
     check = "--check" in sys.argv[1:]
-    releases = parse(SRC.read_text(encoding="utf-8"))
+    raw = SRC.read_bytes().decode("utf-8")
+    markdown = raw.replace("\r\n", "\n")
+    pictured = with_pictures(markdown)
+    releases = parse(pictured)
     if not releases:
         print("CHANGELOG.md: no '## <version>' headings found.", file=sys.stderr)
         return 1
@@ -264,12 +298,18 @@ def main():
 
     if check:
         ok = True
+        if pictured != markdown:
+            print("CHANGELOG.md misses pictures: run `python tools/make_changelog.py` and commit it.", file=sys.stderr)
+            ok = False
         if current != text:
             print("ChangelogData.lua is out of date: run `python tools/make_changelog.py` and commit it.",
                   file=sys.stderr)
             ok = False
         return 0 if (check_tag(releases) and ok) else 1
 
+    if pictured != markdown:
+        SRC.write_bytes((pictured.replace("\n", "\r\n") if "\r\n" in raw else pictured).encode("utf-8"))
+        print("Added pictures to CHANGELOG.md.")
     if current != text:
         OUT.write_text(text, encoding="utf-8", newline="\n")
         print("Wrote %s (%d versions)." % (OUT.name, len(releases)))

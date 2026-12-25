@@ -1,10 +1,19 @@
 # BetterTransmog
 
+## Unreleased
+
+### Improved
+
+- **A simpler version list.** "All versions" in the What's new window is now one plain list.
+
 ## v3.4.0 (2026-12-25)
 
 ### New
 
 - **Search by color.** Pick a color and see only the appearances and sets that match.
+
+  ![Search by color](https://raw.githubusercontent.com/MiauwWare/BetterTransmog/main/media/whats-new/search-by-color.jpg)
+
   - Choose one of 14 colors, or any shade with the color wheel (**Exact color**). You decide how close the match has to be.
   - **Match my outfit** finds what goes with the outfit in the character preview.
   - Right-click an appearance or a set and choose **Find similar colors**. The color stays active when you switch to another slot.
@@ -12,25 +21,40 @@
   - With BetterWardrobe, this replaces its color filter in the transmog window and also works on its Sets and Extra Sets tabs. Turn "Color search" off to get BetterWardrobe's back.
   - Where: the color button next to the filter, on the Items and Sets tabs.
 - **Show missing appearances and sets.** See what you haven't collected yet, and where it comes from.
+
+  ![Show missing appearances and sets](https://raw.githubusercontent.com/MiauwWare/BetterTransmog/main/media/whats-new/show-missing-appearances-and-sets.jpg)
+
   - Missing ones are dimmed and come after your own. Hover over one to see its source, click it to preview it on your character. It is never added to your outfit.
   - WoW Forever hides most missing appearances from addons, so there BetterTransmog brings its own list. A few items the game itself can't show yet are left out.
   - Where: tick "Show missing" in the Sources menu of the Items tab or the Filter menu of the Sets tab. It is off until you do.
 - **Copy another player's transmog.** Right-click a player to see their look on your own character.
+
+  ![Copy another player's transmog](https://raw.githubusercontent.com/MiauwWare/BetterTransmog/main/media/whats-new/copy-another-players-transmog.jpg)
+
   - It opens in the dressing room, where you can save it as a custom set.
   - You need to be close enough to inspect them, and out of combat.
   - The menu entry and the inspect window's button can be turned off in the settings.
   - Where: **Copy transmog** in a player's right-click menu, on the inspect window, or `/btm copy` for your target (works in macros).
 - **Search for outfit icons.** Type `sword` instead of scrolling through thousands of icons.
+
+  ![Search for outfit icons](https://raw.githubusercontent.com/MiauwWare/BetterTransmog/main/media/whats-new/search-for-outfit-icons.jpg)
+
   - It knows similar words too: `dagger` also finds knives, `cloak` finds capes. Icon names are in English.
   - **This outfit** shows just the icons of the outfit you are looking at. The **Items** and **Spells** menus let you browse swords, shoulders, mounts, fire spells, classes and more.
   - Hover over an icon to see its name, so you know what to search for to find similar ones.
   - You can turn this off with "Search outfit icons" in the settings.
   - Where: the window where you name an outfit and pick its icon.
 - **Jump to a page.** Click the page number under the grid and type the one you want.
+
+  ![Jump to a page](https://raw.githubusercontent.com/MiauwWare/BetterTransmog/main/media/whats-new/jump-to-a-page.jpg)
+
   - New buttons next to the arrows take you to the first and last page.
   - If you use BetterWardrobe, its tabs get the same page controls instead of its own page box and buttons.
   - Where: under the grid on the Items, Sets and Custom Sets tabs.
 - **Collected counts.** See how much of a slot or set you already have, like 42 / 310.
+
+  ![Collected counts](https://raw.githubusercontent.com/MiauwWare/BetterTransmog/main/media/whats-new/collected-counts.jpg)
+
   - The Items tab counts the slot you are looking at (on WoW Forever: for the armor type you are looking at). Every card on the Sets and Custom Sets tabs shows its own count, like 3/8.
   - Can be turned off in the settings.
   - Where: the Items, Sets and Custom Sets tabs.
@@ -191,7 +215,7 @@ Version 3 is a complete rebuild: same idea, cleaner and lighter, and now on WoW 
 - **Separate sizes for the two window modes.** Your transmog window size and position are reset once by this update.
   - Your other settings carry over.
 
-## v2.0.6
+## v2.0.6 (2026-02-09)
 
 ### New
 
@@ -236,13 +260,13 @@ Version 3 is a complete rebuild: same idea, cleaner and lighter, and now on WoW 
 - **Window size and position.** They are remembered separately for outfit swap mode and the full window.
 - **A clearer changelog window.** It is easier to read.
 
-## v2.0.3
+## v2.0.3 (2026-01-23)
 
 ### Fixed
 
 - **Resizing the window.** It no longer causes an error.
 
-## v2.0.2
+## v2.0.2 (2026-01-23)
 
 ### New
 

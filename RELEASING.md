@@ -145,8 +145,11 @@ in-game What's new window (through the generated `ChangelogData.lua`).
 
    `--check` exits with an error if `ChangelogData.lua` is out of date. Never edit `ChangelogData.lua`
    by hand.
-4. Optional: `/reload` in game and look at `/btm changelog`.
-5. Commit both files:
+   It also puts the pictures from `media/whats-new/` below their notes. CurseForge loads them from GitHub's `main`
+   branch, so push `main` before the tag.
+4. If something works differently now, update `docs/GUIDE.md`. The README only changes for a big new feature.
+5. Optional: `/reload` in game and look at `/btm changelog`.
+6. Commit both files:
 
    ```sh
    git add CHANGELOG.md ChangelogData.lua
@@ -256,5 +259,5 @@ Only needed once per repository. v2 was packaged by hand, so check these before 
 4. In the GitHub repository: Settings → Secrets and variables → Actions → new secrets `CF_API_KEY`
    (CurseForge token) and `WAGO_API_TOKEN` (Wago token). The GitHub release uses the built-in
    `GITHUB_TOKEN`; nothing to set up. A missing token only skips that site.
-5. `.pkgmeta` controls the zip: files in its `ignore` list (docs for developers, `tools/`, `art/`,
+5. `.pkgmeta` controls the zip: files in its `ignore` list (docs for developers, `docs/`, `tools/`, `art/`,
    `.github/`) are not shipped. Add new developer-only files there.

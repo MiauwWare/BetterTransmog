@@ -121,7 +121,7 @@ local function BuildSettings()
     Settings.CreateCheckbox(category,
         Proxy("showMissingItems", Settings.VarType.Boolean, "Show missing appearances", UpdateMissing),
         "Items tab: also list the appearances you have not collected, dimmed, after your own. Click one to preview "
-        .. "it on your character; it is never added to your outfit.\n\nAlso in the tab's Filter menu.")
+        .. "it on your character; it is never added to your outfit.\n\nAlso in the tab's Sources menu.")
 
     Settings.CreateCheckbox(category,
         Proxy("showMissingSets", Settings.VarType.Boolean, "Show missing sets", UpdateMissing),

@@ -6,6 +6,12 @@ local _, ns = ...
 -- Newest first. Items: name (may be missing), line (its one sentence), more (details), icon, picture.
 function ns.GetChangelogData()
 	return {
+		{ version = "Unreleased", date = nil,
+			sections = {
+				{ title = "Improved", items = {
+					{ name = "A simpler version list", line = "\"All versions\" in the What's new window is now one plain list." },
+				} },
+			} },
 		{ version = "v3.4.0", date = "2026-12-25",
 			sections = {
 				{ title = "New", items = {
@@ -221,7 +227,7 @@ function ns.GetChangelogData()
 					} },
 				} },
 			} },
-		{ version = "v2.0.6", date = nil,
+		{ version = "v2.0.6", date = "2026-02-09",
 			sections = {
 				{ title = "New", items = {
 					{ name = "Link outfit button", line = "It puts a link to the outfit in the character preview into chat.", icon = 133471, more = {
@@ -268,13 +274,13 @@ function ns.GetChangelogData()
 					{ name = "A clearer changelog window", line = "It is easier to read." },
 				} },
 			} },
-		{ version = "v2.0.3", date = nil,
+		{ version = "v2.0.3", date = "2026-01-23",
 			sections = {
 				{ title = "Fixed", items = {
 					{ name = "Resizing the window", line = "It no longer causes an error." },
 				} },
 			} },
-		{ version = "v2.0.2", date = nil,
+		{ version = "v2.0.2", date = "2026-01-23",
 			sections = {
 				{ title = "New", items = {
 					{ name = "Changelog window", line = "It shows what's new after an update.", icon = 133739 },
