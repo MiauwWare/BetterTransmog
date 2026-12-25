@@ -4,7 +4,7 @@
 --
 -- One line per change: icon, name and one sentence. Clicking a line opens its details (and picture);
 -- one is open at a time. After an update the window shows everything since the player's last version;
--- "All versions" picks a single version from a list indented by major > minor > patches. Only what is shown is
+-- "All versions" picks a single version. Only what is shown is
 -- rendered, from small pools of regions. Nothing is built until the window first opens.
 
 local ADDON, ns = ...
@@ -23,7 +23,6 @@ local ICON_TEXT_X, TEXT_X = 62, 10 -- where the text starts, with and without an
 local ARROW_W = 32                 -- kept free at the right for the open/close arrow
 local PICTURE_W, PICTURE_H = 492, 246
 local PICTURES = "Interface\\AddOns\\" .. ADDON .. "\\media\\whats-new\\"
-local MENU_INDENT = 16             -- per level in the version menu
 local ARROW_ATLAS = "common-icon-forwardarrow"
 
 local GetAddOnMetadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
@@ -402,53 +401,17 @@ end
 -- Window
 ---------------------------------------------------------------------------
 
-local function IsShown(which) return shown == which end
-
--- Moves a menu row's text (and radio button) to the right, for the levels in the version menu.
-local function Indent(row, level)
-    if level == 0 then return end
-    row:AddInitializer(function(button)
-        local region = button.leftTexture1 or button.fontString -- the text is anchored to the radio button
-        local _, _, _, x, y = region:GetPoint(1)
-        region:SetPoint("LEFT", (x or 0) + level * MENU_INDENT, y or 0)
-    end)
-end
-
-local function AddVersion(menu, index, level)
-    local date = DateLabel(data[index])
-    local text = VersionLabel(data[index]) .. (date ~= "" and "  |cff999999" .. date .. "|r" or "")
-    Indent(menu:CreateRadio(text, IsShown, Show, index), level)
-end
-
--- All versions in one list, indented by major > minor > patches. A minor version without patches gets no
--- heading of its own.
 local function OpenVersionMenu(button)
     MenuUtil.CreateContextMenu(button, function(_, root)
         root:SetScrollMode(600)
-        root:SetMinimumWidth(250)
         root:CreateTitle("Installed: " .. (InstalledVersion() or "dev checkout"))
+        local function IsShown(which) return shown == which end
         if newEntries and #newEntries > 1 then
             root:CreateRadio("Since your last version", IsShown, Show, UPDATE)
         end
-
-        local function MinorOf(index) return data[index] and data[index].version:match("^v?%d+%.%d+") end
-        local lastMajor, lastMinor
         for i, entry in ipairs(data) do
-            local major, minor = Norm(entry.version):match("^%d+"), MinorOf(i)
-            if not (major and minor) then
-                AddVersion(root, i, 0) -- in development
-            else
-                if major ~= lastMajor then
-                    root:CreateDivider()
-                    root:CreateTitle("Version " .. major)
-                end
-                local hasHeading = minor == lastMinor or minor == MinorOf(i + 1)
-                if hasHeading and minor ~= lastMinor then
-                    Indent(root:CreateTitle("|cffffffff" .. minor .. "|r"), 1)
-                end
-                AddVersion(root, i, hasHeading and 2 or 1)
-                lastMajor, lastMinor = major, minor
-            end
+            local date = DateLabel(entry)
+            root:CreateRadio(VersionLabel(entry) .. (date ~= "" and "  |cff999999" .. date .. "|r" or ""), IsShown, Show, i)
         end
     end)
 end
