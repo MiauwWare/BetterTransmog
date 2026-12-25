@@ -6,7 +6,7 @@ local _, ns = ...
 -- Newest first. Items: name (may be missing), line (its one sentence), more (details), icon, picture.
 function ns.GetChangelogData()
 	return {
-		{ version = "Unreleased", date = nil,
+		{ version = "v3.4.0", date = "2026-12-25",
 			sections = {
 				{ title = "New", items = {
 					{ name = "Search by color", line = "Pick a color and see only the appearances and sets that match.", icon = 237160, picture = "search-by-color", more = {
