@@ -5,11 +5,12 @@
 --   transmog window alone and says so in chat. If the player turns it back on in BlizzMove, that choice
 --   is kept (and "Enhance the transmog window" can be turned off here instead).
 --
--- BetterWardrobe (Better Wardrobe and Transmog): no code needed, by design.
+-- BetterWardrobe (Better Wardrobe and Transmog): no code needed here.
 --   * Its buttons sit next to the close button and on the character preview's top-left; ours are on the
 --     left of the title bar and the preview's bottom-left, so nothing overlaps.
 --   * The grid reflow (Layout.lua) works on any wardrobe tab built on Blizzard's paged grid, so its
 --     tabs grow with the window too; tabs built differently are left alone.
+--   * Its page controls in the transmog window are replaced by ours (TakeOver in PageSelect.lua).
 --
 -- Plumber: its "Outfit Collection: Quick Access" module hooks the transmog window's OnShow after us and
 --   puts Blizzard's full window back on every open: fixed size, every panel shown, and the help button

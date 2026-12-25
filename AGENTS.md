@@ -133,6 +133,8 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 - `C_TransmogCollection.SetUncollectedShown` is shared with the Collections window (Forever's turns it off):
   set only while the Items tab shows missing ones, restored on hide/logout, never set from the collection or
   search events it fires itself.
+- BetterWardrobe replaces the Items tab's Filter button with its own (`ItemsFrame.BW_FilterButton`, menu without a
+  tag): "Show missing" is added by wrapping its `menuGenerator` on the tab's OnShow. Its Sets tabs list missing sets.
 - **Forever hides which appearances are missing** (on purpose, see the "Camelot" comments in Blizzard's UI):
   `GetCategoryAppearances` gives most of them `visualID` 0 or leaves them out, `GetAppearanceSources` is nil for
   them, and `GetCategoryTotal` mixes all armor types (measured, cloth heads: 107 zero, 38 own, 4 missing; total
@@ -146,6 +148,10 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
   (`MENU_WARDROBE_ITEMS_MODEL_FILTER`, shared with the Collections window, so check the card's collection frame;
   `MENU_TRANSMOG_SETS_MODEL_FILTER`). The search boxes are moved 28 px left with `SetPoint` to fit the button
   (not in Retail's gamepad layout, where the button is hidden).
+- BetterWardrobe's color buttons (Items: `VendorColorFilterFrame` in its AceAddon table; its Sets tabs:
+  `ColorFilterButton`) go to a hidden parent while "Color search" is usable (`UpdateBetterWardrobe`), never `Hide`: it
+  re-shows the Items one and its OnHide resets the filter and closes the color picker. Its two Sets tabs are watched by
+  `ns.Grid` as kinds `bwSets`/`bwExtraSets`, so features for `sets` (missing sets) skip them. Its Collections tab is untouched.
 - Settings rows: custom row templates inherit no Blizzard row template/mixin and declare no XML scripts.
 
 ## Window sessions (Window.lua)
@@ -201,8 +207,10 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 - Built per `PagingControls` at its grid's first OnShow. Grids are found by scanning TabContent's children at
   load, on the wardrobe's OnShow and after `AddNamedTab` (post-hook; other addons' tabs). A `SetTab`
   post-hook misses tab clicks: `SetTabSystem` captured the original function in a closure.
-- Only for stock controls: exactly 3 layout children and no `PageInput`/`FirstPageButton`/`LastPageButton`
-  (BetterWardrobe's own controls have those; it also hides the Items tab's stock ones, ours with them).
+- Only for stock controls (exactly 3 layout children) and BetterWardrobe's: those plus `PageInput`,
+  `FirstPageButton` and `LastPageButton`. `TakeOver` hides its three (hidden = skipped by the layout, so the size
+  becomes Blizzard's) and ours are built as usual. BetterWardrobe swaps the Items tab's `PagingControls` for its own ~1 s
+  after login, anchored by TOPLEFT for its wider row: re-centered once at the same top edge, so the view does not move.
 - Our buttons are children **without a `layoutIndex`**: `AddLayoutChildren` skips them, so the controls'
   size, which the grid's view is anchored to, does not change. No `ignoreInLayout` needed.
 - Post-hook on `Layout` (the last call in `UpdateControls`; also runs on show): syncs our buttons and

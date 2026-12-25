@@ -4,7 +4,7 @@
 
 ### New
 
-- **Jump to a page.** In the transmog window, click the page number under the grid, type a page and press Enter. New buttons next to the arrows take you to the first and last page. Works on the Items, Sets and Custom Sets tabs. If you use BetterWardrobe, tabs with their own page box keep it.
+- **Jump to a page.** In the transmog window, click the page number under the grid, type a page and press Enter. New buttons next to the arrows take you to the first and last page. Works on the Items, Sets and Custom Sets tabs. If you use BetterWardrobe, its tabs get the same page controls instead of its own page box and buttons.
 - **Copy another player's transmog.** Right-click a player and choose **Copy transmog**, use the new button on the inspect window, or target someone and type `/btm copy` (works in macros). Their look opens on your own character in the dressing room, where you can save it as a custom set. You need to be close enough to inspect them, and out of combat. The menu entry and the button can be turned off in the settings.
 - **Search for outfit icons.** The window where you name an outfit and pick its icon now has a search box: type a word like `sword` or `helm fire` and only matching icons are left. It knows similar words too: `dagger` also finds knives, `cloak` finds capes. Icon names are in English.
 - **Icon categories** next to it: "This outfit" shows just the icons of the outfit you are looking at, and the "Items" and "Spells" menus let you browse swords, shoulders, mounts, fire spells, classes and more.
@@ -18,6 +18,7 @@
   - **Exact color**: pick any shade with the color wheel, and choose how close the match has to be.
   - **Find similar colors**: right-click an appearance or a set. The color stays active when you switch to another slot.
 - Right-click the color button to show everything again. You can turn the feature off in the settings ("Color search").
+- With BetterWardrobe, this replaces its color filter in the transmog window and also works on its Sets and Extra Sets tabs. Turn "Color search" off to get BetterWardrobe's back.
 
 ## v3.3.4 (2026-12-24)
 

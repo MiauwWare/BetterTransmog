@@ -7,6 +7,8 @@
 --
 -- PERFORMANCE: the color data loads on the first search. With no color chosen nothing is filtered, no
 -- event is registered and nothing is remembered. Outcomes are cached per choice.
+-- BETTER WARDROBE: its own color filters in this window are hidden while this one is on, and its Sets and
+-- Extra Sets tabs get our button instead.
 -- TAINT: post-hooks and Menu.ModifyMenu only, no fields written on Blizzard frames; the one Blizzard region changed is the search box
 -- (moved over to make room for the button), with SetPoint.
 
@@ -26,11 +28,11 @@ local OUTFIT_SHARE = 0.7   -- match my outfit: how much of an appearance must be
 local OUTFIT_COLORS, SET_COLORS = 8, 6
 
 local frame                -- TransmogFrame
-local tabs = {}            -- { kind, tab, button, message }
+local tabs = {}            -- { kind, tab, button, message, roomy = no need to move the search box }
 local palettePopup
 local query                -- the active choice, or nil: { type, key / palette, name }
-local verdicts = {}        -- { items = { [visualID] = bool }, sets = { [setID] = bool } } for the active choice
-local setPalettes = {}     -- [setID] = palette, or false
+local verdicts = {}        -- { items = { [visualID] = bool }, sets = { [setID] = bool }, ... } for the active choice
+local setPalettes = {}     -- { [kind] = { [setID] = palette, or false } } (Better Wardrobe's extra sets have IDs of their own)
 local outfits = {}         -- "match my outfit", per kind: { slot = skipped slot, key, palette (false: no colors) }
 
 ---------------------------------------------------------------------------
@@ -48,8 +50,13 @@ local function VisualFromSource(sourceID)
     return info and info.visualID
 end
 
-local function SetPalette(setID, sourceData)
-    local palette = setPalettes[setID]
+local function SetPalette(kind, setID, sourceData)
+    local known = setPalettes[kind]
+    if not known then
+        known = {}
+        setPalettes[kind] = known
+    end
+    local palette = known[setID]
     if palette == nil then
         local list = {}
         local pieces = sourceData and sourceData.primaryAppearances
@@ -58,7 +65,7 @@ local function SetPalette(setID, sourceData)
             list[#list + 1] = ColorData.Get(VisualFromSource(pieces[i].appearanceID)) -- (a source ID, despite its name)
         end
         palette = ColorData.Combine(list, SET_COLORS) or false
-        setPalettes[setID] = palette
+        known[setID] = palette
     end
     return palette or nil
 end
@@ -144,7 +151,7 @@ local function Filter(element, kind, tab)
     local keep = known[id]
     if keep == nil then
         local palette
-        if kind == "items" then palette = ColorData.Get(id) else palette = SetPalette(id, element.sourceData) end
+        if kind == "items" then palette = ColorData.Get(id) else palette = SetPalette(kind, id, element.sourceData) end
         keep = palette ~= nil and Matches(palette, kind)
         known[id] = keep
     end
@@ -208,14 +215,52 @@ local function InGamepadMode()
     return InputUtil ~= nil and InputUtil.IsGamepadUIEnabled ~= nil and InputUtil.IsGamepadUIEnabled() or false
 end
 
+-- Better Wardrobe's color buttons in this window: moved to a hidden parent while ours are in use, back when
+-- they are not. (Not Hide: it shows the Items tab's one again itself, and resets its filter on every hide.)
+local hiddenParent
+local moved = {} -- [its button] = the parent it came from
+
+local function MoveAway(button, parent, away)
+    if not button or (moved[button] ~= nil) == away then return end
+    if away then
+        if not hiddenParent then
+            hiddenParent = CreateFrame("Frame")
+            hiddenParent:Hide()
+        end
+        moved[button] = parent
+        button:SetParent(hiddenParent)
+    else
+        moved[button] = nil
+        button:SetParent(parent)
+    end
+end
+
+local function UpdateBetterWardrobe(usable)
+    local ace = LibStub and LibStub("AceAddon-3.0", true)
+    local addon = ace and ace:GetAddon("BetterWardrobe", true)
+    if not addon then return end
+    local content = frame.WardrobeCollection.TabContent
+    MoveAway(addon.VendorColorFilterFrame, content.ItemsFrame, usable) -- (resets its filter itself)
+    local filtering = false
+    for _, tab in pairs({ content.BW_SetsFrame2 or false, content.BW_ExtraSetsFrame or false }) do
+        local button = tab and tab.ColorFilterButton
+        if button then
+            if usable and not moved[button] and button.colorSwatch and button.colorSwatch:IsShown() then filtering = true end
+            MoveAway(button, tab, usable)
+        end
+    end
+    if filtering and addon.ResetVendorSetsColorFilter then addon:ResetVendorSetsColorFilter() end
+end
+
 -- Shown with the tab's search box: Blizzard hides that for weapon enchants and when you have no sets.
 local function UpdateButtons()
+    local usable = ns.db.colorSearch and not InGamepadMode() or false -- (the gamepad layout has no room for it)
+    UpdateBetterWardrobe(usable)
     for _, entry in ipairs(tabs) do
         local button, tab = entry.button, entry.tab
-        local usable = ns.db.colorSearch and not InGamepadMode() -- (the gamepad layout has no room for it)
         if button then
             button:SetShown(usable and tab.SearchBox:IsShown())
-            if usable ~= (entry.shifted or false) and not InGamepadMode() then
+            if not entry.roomy and usable ~= (entry.shifted or false) and not InGamepadMode() then
                 entry.shifted = usable
                 tab.SearchBox:ClearAllPoints()
                 tab.SearchBox:SetPoint("TOPRIGHT", tab.FilterButton, "TOPLEFT",
@@ -241,7 +286,7 @@ local function MessageText(kind)
     if query.type == "outfit" and not (outfits[kind] and outfits[kind].palette) then
         return "The outfit in the preview has no colors to match yet. Pick something for another slot first."
     end
-    local text = EMPTY[kind]
+    local text = EMPTY[kind] or "No sets listed here have this color."
     if query.type ~= "swatch" then text = text .. "\nA lower match closeness shows more (click the color button)." end
     return text
 end
@@ -612,14 +657,40 @@ local function AddMenuEntries(itemsTab)
             SearchSimilar(function() return ColorData.Get(visualID) end)
         end)
     end)
-    Menu.ModifyMenu("MENU_TRANSMOG_SETS_MODEL_FILTER", function(owner, root)
+    local function AddToSetMenu(owner, root)
         local element = owner and owner.elementData
         if not ns.db.colorSearch or InGamepadMode() or not (element and element.set) then return end
-        local setID, sourceData = element.set.setID, element.sourceData
+        local setID, sourceData, kind = element.set.setID, element.sourceData, "sets"
+        for _, entry in ipairs(tabs) do
+            if entry.tab == element.collectionFrame then kind = entry.kind end
+        end
         root:CreateButton("Find similar colors", function()
-            SearchSimilar(function() return SetPalette(setID, sourceData) end)
+            SearchSimilar(function() return SetPalette(kind, setID, sourceData) end)
         end)
+    end
+    Menu.ModifyMenu("MENU_TRANSMOG_SETS_MODEL_FILTER", AddToSetMenu)
+    Menu.ModifyMenu("BW_MENU_TRANSMOG_SETS_MODEL_FILTER", AddToSetMenu) -- Better Wardrobe's set cards
+end
+
+local function AddTab(kind, tab, roomy)
+    if not (tab and tab.PagedContent and tab.SearchBox and tab.FilterButton) then return end
+    for _, entry in ipairs(tabs) do
+        if entry.tab == tab then return end
+    end
+    local entry = { kind = kind, tab = tab, roomy = roomy }
+    tabs[#tabs + 1] = entry
+    CreateButton(entry)
+    hooksecurefunc(tab.PagedContent, "SetDataProvider", function()
+        if query then QueueUpdate() end
     end)
+    return true
+end
+
+-- Its tabs are created about a second after login. They have room for a color button: for its own.
+local function AddBetterWardrobeTabs()
+    local tc = frame.WardrobeCollection.TabContent
+    if AddTab("bwSets", tc.BW_SetsFrame2, true) then ns.Grid.Watch("bwSets", tc.BW_SetsFrame2) end
+    if AddTab("bwExtraSets", tc.BW_ExtraSetsFrame, true) then ns.Grid.Watch("bwExtraSets", tc.BW_ExtraSetsFrame) end
 end
 
 -- The "Color search" setting changed.
@@ -636,16 +707,8 @@ ns.OnTransmogLoaded(function(f)
     local tc = f.WardrobeCollection and f.WardrobeCollection.TabContent
     if not (tc and C_TransmogCollection and C_TransmogCollection.GetSourceInfo) then return end
     frame = f
-    for kind, tab in pairs({ items = tc.ItemsFrame, sets = tc.SetsFrame }) do
-        if tab.PagedContent and tab.SearchBox and tab.FilterButton then
-            local entry = { kind = kind, tab = tab }
-            tabs[#tabs + 1] = entry
-            CreateButton(entry)
-            hooksecurefunc(tab.PagedContent, "SetDataProvider", function()
-                if query then QueueUpdate() end
-            end)
-        end
-    end
+    AddTab("items", tc.ItemsFrame)
+    AddTab("sets", tc.SetsFrame)
     if #tabs == 0 then return end
     ns.Grid.Register(KEY, { filter = Filter })
     AddMenuEntries(tc.ItemsFrame)
@@ -656,6 +719,9 @@ ns.OnTransmogLoaded(function(f)
         wipe(setPalettes)
         ColorData.Release()
     end)
-    f:HookScript("OnShow", UpdateButtons)
+    f:HookScript("OnShow", function()
+        AddBetterWardrobeTabs()
+        UpdateButtons()
+    end)
     UpdateButtons()
 end)

@@ -10,6 +10,8 @@
 --   ns.Grid.SetActive("key", true)   -- re-lays out the visible grids
 --   ns.Grid.Refresh()                -- an active feature's outcome changed (e.g. another color)
 --
+--   ns.Grid.Watch(kind, tab)         -- also run the features on another addon's tab; use a kind of its own
+--
 -- kind is "items" or "sets"; tab is Blizzard's ItemsFrame / SetsFrame. An element is what Blizzard
 -- puts in the grid: items { templateKey, appearanceInfo, collectionFrame }, sets { templateKey, set,
 -- sourceData, collectionFrame }. Never change Blizzard's elements; make new tables. Filters also
@@ -115,6 +117,8 @@ local function Watch(kind, tab)
         end)
     end
 end
+
+Grid.Watch = Watch
 
 function Grid.Register(key, feature)
     if not features[key] then order[#order + 1] = key end

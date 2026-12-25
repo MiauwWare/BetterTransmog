@@ -1154,18 +1154,34 @@ function Missing.UpdateCounts()
     if custom and custom.PagedContent then LabelCards(custom.PagedContent) end
 end
 
-local function AddToMenu(tag, key, tooltip, isAvailable)
-    Menu.ModifyMenu(tag, function(_, rootDescription)
-        if not isAvailable() then return end
-        rootDescription:CreateDivider()
-        local box = rootDescription:CreateCheckbox("Show missing", function() return ns.db[key] end, function()
-            ns.db[key] = not ns.db[key]
-            Missing.Update()
-        end)
-        box:SetTooltip(function(tip)
-            tip:SetText("Show missing")
-            tip:AddLine(tooltip, 1, 1, 1, true)
-        end)
+local function AddCheckbox(rootDescription, key, tooltip)
+    rootDescription:CreateDivider()
+    local box = rootDescription:CreateCheckbox("Show missing", function() return ns.db[key] end, function()
+        ns.db[key] = not ns.db[key]
+        Missing.Update()
+    end)
+    box:SetTooltip(function(tip)
+        tip:SetText("Show missing")
+        tip:AddLine(tooltip, 1, 1, 1, true)
+    end)
+end
+
+local ITEMS_TOOLTIP = "Also list the appearances you have not collected, dimmed, after your own. Click one to preview it."
+local SETS_TOOLTIP = "Also list the sets you have no pieces of yet, dimmed, after your own. Click one to preview it."
+
+-- Better Wardrobe hides the Items tab's Filter button behind its own (created about a second after login).
+-- That menu has no tag for Menu.ModifyMenu, so its generator is wrapped; the button is Better Wardrobe's,
+-- not Blizzard's. Its Sets tabs need nothing: they list missing sets themselves ("Not Collected").
+local wrappedButton
+local function AddToBetterWardrobeMenu()
+    local button = itemsTab.BW_FilterButton
+    if not button or button == wrappedButton then return end
+    local generate = button.menuGenerator
+    if type(generate) ~= "function" or not button.SetupMenu then return end
+    wrappedButton = button
+    button:SetupMenu(function(dropdown, rootDescription, ...)
+        generate(dropdown, rootDescription, ...)
+        if itemsSupported ~= false then AddCheckbox(rootDescription, "showMissingItems", ITEMS_TOOLTIP) end
     end)
 end
 
@@ -1201,9 +1217,10 @@ local function SetUpItems()
         end)
     end
     ns.RegisterEvent("PLAYER_LOGOUT", RestoreFilter) -- also a /reload with the window open
-    AddToMenu("MENU_TRANSMOG_ITEMS_FILTER", "showMissingItems",
-        "Also list the appearances you have not collected, dimmed, after your own. Click one to preview it.",
-        function() return itemsSupported ~= false end)
+    Menu.ModifyMenu("MENU_TRANSMOG_ITEMS_FILTER", function(_, rootDescription)
+        if itemsSupported ~= false then AddCheckbox(rootDescription, "showMissingItems", ITEMS_TOOLTIP) end
+    end)
+    itemsTab:HookScript("OnShow", AddToBetterWardrobeMenu)
 end
 
 local function SetUpSets()
@@ -1213,9 +1230,9 @@ local function SetUpSets()
         missingSets = nil
         UpdateSetsTab()
     end)
-    AddToMenu("MENU_TRANSMOG_SETS_FILTER", "showMissingSets",
-        "Also list the sets you have no pieces of yet, dimmed, after your own. Click one to preview it.",
-        function() return #GetMissingSets() > 0 end)
+    Menu.ModifyMenu("MENU_TRANSMOG_SETS_FILTER", function(_, rootDescription)
+        if #GetMissingSets() > 0 then AddCheckbox(rootDescription, "showMissingSets", SETS_TOOLTIP) end
+    end)
 end
 
 ns.OnTransmogLoaded(function(frame)

@@ -4,6 +4,7 @@
 --   * click the page number to type a page: Enter goes there, Escape or a click elsewhere cancels,
 --   * first page / last page buttons.
 -- Works with "Enhance the transmog window" on or off. Built the first time a grid is shown.
+-- Better Wardrobe's page controls are taken over too: its own page box and buttons are hidden, ours used.
 --
 -- Our buttons are children of Blizzard's PagingControls without a layoutIndex, so its layout code skips
 -- them and its size (which the grid's view is anchored to, see Layout.lua) stays the same. Blizzard puts
@@ -217,24 +218,48 @@ local function CreateNumberButton(state)
     return button
 end
 
--- Blizzard's stock controls: the page number and the two arrows, nothing else. Better Wardrobe's own
--- controls (page box, first and last page buttons) are left alone.
-local function IsStock(paging)
-    if paging.PageInput or paging.FirstPageButton or paging.LastPageButton then return false end
+-- Better Wardrobe's controls (BW_PagingControlsHorizontalTemplate, on its own tabs and in place of
+-- Blizzard's on the Items tab) are Blizzard's plus these three.
+local BW_EXTRAS = { "PageInput", "FirstPageButton", "LastPageButton" }
+
+-- Those three widgets, an empty list if there are none, or nil if only some are there (not controls we know).
+local function GetExtras(paging)
+    local extras = {}
+    for i = 1, #BW_EXTRAS do extras[#extras + 1] = paging[BW_EXTRAS[i]] end
+    if #extras == 0 or #extras == #BW_EXTRAS then return extras end
+end
+
+-- Blizzard's stock controls: the page number and the two arrows, nothing else but the extras above.
+local function IsStock(paging, extras)
     if not (paging.PageText and paging.PrevPageButton and paging.NextPageButton and paging.Layout
         and paging.SetCurrentPage and paging.GetCurrentPage and paging.GetMaxPages and paging.GetLayoutChildren) then
         return false
     end
-    return #paging:GetLayoutChildren() == 3
+    return #paging:GetLayoutChildren() == 3 + #extras
+end
+
+-- Turns Better Wardrobe's controls into stock ones. The layout skips hidden widgets, so the controls
+-- shrink to Blizzard's size. These are Better Wardrobe's frames, not Blizzard's.
+local function TakeOver(paging, grid, extras)
+    for i = 1, #extras do extras[i]:Hide() end
+    -- On the Items tab they are placed by their left edge, for their old width: center them like
+    -- Blizzard's, at the same height (top edge 40 above the grid's bottom, 32 high).
+    if paging:GetPoint(1) == "TOPLEFT" then
+        paging:ClearAllPoints()
+        paging:SetPoint("BOTTOM", grid, "BOTTOM", 0, 8)
+    end
+    paging:Layout()
 end
 
 local function Build(grid)
     local paging = grid.PagingControls
     if type(paging) ~= "table" or states[paging] ~= nil or ns.Compat.IsGamepadUI() then return end
-    if not IsStock(paging) then
+    local extras = GetExtras(paging)
+    if not (extras and IsStock(paging, extras)) then
         states[paging] = false
         return
     end
+    if #extras > 0 then TakeOver(paging, grid, extras) end
     local state = { paging = paging, grid = grid, neighbors = {}, editing = false, canPick = false }
     states[paging] = state
 
