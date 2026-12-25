@@ -35,3 +35,7 @@ ChangelogData.lua
 Changelog.lua
 Settings.xml
 Settings.lua
+
+#@do-not-package@
+tools\WhatsNewShots.lua
+#@end-do-not-package@

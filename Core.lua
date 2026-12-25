@@ -30,13 +30,14 @@ ns.DEFAULTS = {
     colorCloseness = 5,       -- how close colors must match, 1 (loose) - 10 (slider in the color popup)
     showMinimap = true,       -- minimap button (left-click: Outfits, right-click: settings)
     minimapAngle = 225,       -- degrees around the minimap
-    showWhatsNew = false,     -- opt-in: open the What's new window once after an update (else a chat line)
+    showWhatsNew = true,      -- open the What's new window once after an update (off: a chat line)
     window = {},              -- transmog window: left, top (UIParent coordinates), width, height
     outfitsWindow = {},       -- Outfits window: point, relPoint, x, y, height, preview (panel open; nil = open)
     outfitOrder = {},         -- Outfits window list order: [player GUID] = { outfitID, ... }
-    changelogWindow = {},     -- What's new window: point, relPoint, x, y, height
+    changelogWindow = {},     -- What's new window: point, relPoint, x, y, tall (height, once resized)
     -- lastSeenVersion (no default): the addon version the player last logged in with
     -- blizzMoveHandled (no default): BlizzMove was told once to leave the transmog window alone
+    -- whatsNewTurnedOn (no default): showWhatsNew was turned on once (see TurnOnWhatsNew)
 }
 
 ---------------------------------------------------------------------------
@@ -88,6 +89,14 @@ local function MigrateV2(db)
     db.TransmogFrame, db.MinimapButton, db.LastChangeLogVersion = nil, nil, nil
 end
 
+-- showWhatsNew was off by default up to v3.3.4, and that "off" is saved for everyone who has the addon.
+-- Turn it on once; a player who turns it off after this keeps it off.
+local function TurnOnWhatsNew(db)
+    if db.whatsNewTurnedOn then return end
+    db.whatsNewTurnedOn = true
+    db.showWhatsNew = true
+end
+
 ---------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
@@ -133,6 +142,7 @@ ns.RegisterEvent("ADDON_LOADED", function(_, name)
         ns.isNewInstall = BetterTransmogAccountDB == nil -- no "what's new" on a first install
         local db = BetterTransmogAccountDB or {}
         MigrateV2(db)
+        TurnOnWhatsNew(db)
         ns.db = ApplyDefaults(db, ns.DEFAULTS)
         BetterTransmogAccountDB = ns.db
         if ns.OnLoaded then ns.OnLoaded() end

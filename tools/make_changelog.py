@@ -10,6 +10,16 @@ CHANGELOG.md is the ONLY place release notes are written. It is also what CurseF
 In GitHub Actions on a tag push, --check also requires that the newest version heading equals the
 tag (so a release can't ship with "## Unreleased" or a forgotten heading).
 
+How a note becomes a row in the window: "- **Name.** First sentence. The rest." shows the name and the
+first sentence; the rest and any nested bullets show when the player opens the row. So: a short name, one
+short sentence, details in nested bullets, the last one "Where: ...". "- **Name**: text" works too; a bullet
+without a name is shown as plain text.
+
+Pictures and icons go by the name in lower case with dashes ("Search by color" -> search-by-color):
+    media/whats-new/<name>.jpg      shown in the opened row (tools/whats_new_pictures.py makes them)
+    tools/whats_new_icons.json      {"<name>": <the icon's file ID>}, for rows under New
+Both are optional.
+
 Supported Markdown (keep notes to this subset):
     # Title                     ignored
     ## v1.2.3 (2026-12-02)      a version; the date is optional ("## v1.2.3 - 2026-12-02" works too)
@@ -22,6 +32,7 @@ Supported Markdown (keep notes to this subset):
 No dependencies; Python 3.8+.
 """
 
+import json
 import os
 import re
 import sys
@@ -30,11 +41,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "CHANGELOG.md"
 OUT = ROOT / "ChangelogData.lua"
+PICTURES = ROOT / "media" / "whats-new"
+ICONS = ROOT / "tools" / "whats_new_icons.json"
 
 VERSION_RE = re.compile(r"^##\s+(?P<rest>.+?)\s*$")
 SECTION_RE = re.compile(r"^###\s+(?P<title>.+?)\s*$")
 BULLET_RE = re.compile(r"^(?P<indent>\s*)[-*+]\s+(?P<text>.*)$")
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+# "**Name.** text", "**Name:** text", "**Name**: text" (not bold words that just start a sentence)
+NAME_RE = re.compile(r"^\*\*(?P<name>[^*]+?)(?:(?P<end>[.!?:])\*\*|\*\*(?P<colon>:))(?:\s+(?P<text>.*))?$")
+SENTENCE_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"'`*(/])")
 
 BOLD_COLOR = "ffd100"
 CODE_COLOR = "8fd3ff"
@@ -52,20 +68,62 @@ def inline(text):
     return text
 
 
+def slug(name):
+    return re.sub(r"[^a-z0-9]+", "-", name.lower().replace("'", "")).strip("-")
+
+
+def first_sentence(text):
+    """(first sentence, the rest). Never cuts inside **bold**, `code` or parentheses, or after a question
+    (it says nothing without its answer)."""
+    for m in SENTENCE_RE.finditer(text):
+        head = text[:m.start()]
+        if head.endswith("?"):
+            continue
+        if head.count("**") % 2 == 0 and head.count("`") % 2 == 0 and head.count("(") == head.count(")"):
+            return head, text[m.end():]
+    return text, ""
+
+
+def make_item(raw):
+    """raw = [text, [(level, nested text), ...]] -> {name, line, more, slug}; more = the details, or []."""
+    text, nested = raw
+    m = NAME_RE.match(text)
+    name = None
+    if m:
+        name = m.group("name") + (m.group("end") if m.group("end") in ("!", "?") else "")
+        text = m.group("text") or ""
+        text = text[:1].upper() + text[1:]
+    line, rest = first_sentence(text) if name else (text, "")
+    more = [rest] if rest else []
+    more += [("- " if level > 2 else "") + t for level, t in nested]
+    return {"name": inline(name) if name else None, "line": inline(line) if line else None,
+            "more": [inline(t) for t in more], "slug": slug(name) if name else None}
+
+
 def parse(markdown):
-    """Returns [{version, date, blocks}] newest first; blocks are ("h", title) | ("li", level, text) | ("p", text)."""
+    """Returns [{version, date, text, sections}] newest first. text: paragraphs above the first section;
+    sections: [{title, items}] (title None: bullets without a section), items: see make_item."""
     releases = []
     current = None
     para = None    # lines of the paragraph being collected
-    bullet = None  # the last bullet block (continuation lines extend it)
+    bullet = None  # the last bullet, a list whose last element is its text (continuation lines extend it)
+
+    def section():
+        if not current["sections"]:
+            current["sections"].append({"title": None, "items": []})
+        return current["sections"][-1]
 
     def flush_para():
         nonlocal para
         if para and current is not None:
-            current["blocks"].append(["p", inline(" ".join(para))])
+            text = " ".join(para)
+            if current["sections"]:
+                section()["items"].append([text, []])
+            else:
+                current["text"].append(inline(text))
         para = None
 
-    for lineno, raw in enumerate(markdown.splitlines(), 1):
+    for raw in markdown.splitlines():
         line = raw.rstrip()
         if not line.strip():
             flush_para()
@@ -81,7 +139,7 @@ def parse(markdown):
             rest = m.group("rest")
             version = rest.split()[0].strip("()[]")
             date = DATE_RE.search(rest)
-            current = {"version": version, "date": date.group(0) if date else None, "blocks": []}
+            current = {"version": version, "date": date.group(0) if date else None, "text": [], "sections": []}
             releases.append(current)
             continue
 
@@ -92,30 +150,59 @@ def parse(markdown):
         if m:
             flush_para()
             bullet = None
-            current["blocks"].append(["h", inline(m.group("title"))])
+            current["sections"].append({"title": inline(m.group("title")), "items": []})
             continue
 
         m = BULLET_RE.match(line)
         if m:
             flush_para()
             level = min(3, len(m.group("indent").expandtabs(2)) // 2 + 1)
-            bullet = ["li", level, inline(m.group("text"))]
-            current["blocks"].append(bullet)
+            items = section()["items"]
+            if level == 1 or not items:
+                bullet = [m.group("text").strip()]
+                items.append([bullet, []])
+            else:
+                bullet = [level, m.group("text").strip()]
+                items[-1][1].append(bullet)
             continue
 
         if bullet is not None and raw[:1].isspace():
-            bullet[2] = bullet[2] + " " + inline(line)  # wrapped bullet line
+            bullet[-1] += " " + line.strip()  # wrapped bullet line
             continue
 
         bullet = None
         para = (para or []) + [line.strip()]
 
     flush_para()
+    for r in releases:
+        for sec in r["sections"]:
+            sec["items"] = [make_item([t[-1] if isinstance(t, list) else t, nested]) for t, nested in sec["items"]]
+        r["sections"] = [sec for sec in r["sections"] if sec["items"]]
     return releases
+
+
+def add_media(releases):
+    """Adds "picture" and "icon" to the items that have one. Returns the names that match no item."""
+    pictures = {p.stem for p in PICTURES.glob("*.jpg")}
+    icons = json.loads(ICONS.read_text(encoding="utf-8")) if ICONS.exists() else {}
+    used = set()
+    for r in releases:
+        for sec in r["sections"]:
+            for item in sec["items"]:
+                # The newest item with this name gets them (releases are newest first).
+                if item["slug"] and item["slug"] not in used and (item["slug"] in pictures or item["slug"] in icons):
+                    used.add(item["slug"])
+                    item["picture"] = item["slug"] if item["slug"] in pictures else None
+                    item["icon"] = icons.get(item["slug"])
+    return sorted((pictures | set(icons)) - used)
 
 
 def lua_string(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
+
+
+def lua_value(v):
+    return str(v) if isinstance(v, int) else lua_string(v)
 
 
 def render(releases):
@@ -125,19 +212,29 @@ def render(releases):
         "local _, ns = ...",
         "",
         "-- Wrapped in a function: these tables are only built when the What's new window first opens.",
-        "-- Newest first. Blocks: { \"h\", title } | { \"li\", level, text } | { \"p\", text }.",
+        "-- Newest first. Items: name (may be missing), line (its one sentence), more (details), icon, picture.",
         "function ns.GetChangelogData()",
         "\treturn {",
     ]
     for r in releases:
         date = lua_string(r["date"]) if r["date"] else "nil"
-        out.append("\t\t{ version = %s, date = %s, blocks = {" % (lua_string(r["version"]), date))
-        for b in r["blocks"]:
-            if b[0] == "li":
-                out.append("\t\t\t{ \"li\", %d, %s }," % (b[1], lua_string(b[2])))
-            else:
-                out.append("\t\t\t{ \"%s\", %s }," % (b[0], lua_string(b[1])))
-        out.append("\t\t} },")
+        out.append("\t\t{ version = %s, date = %s," % (lua_string(r["version"]), date))
+        if r["text"]:
+            out.append("\t\t\ttext = { %s }," % ", ".join(map(lua_string, r["text"])))
+        out.append("\t\t\tsections = {")
+        for sec in r["sections"]:
+            out.append("\t\t\t\t{ title = %s, items = {" % (lua_string(sec["title"]) if sec["title"] else "nil"))
+            for item in sec["items"]:
+                fields = ["%s = %s" % (key, lua_value(item[key]))
+                          for key in ("name", "line", "icon", "picture") if item.get(key)]
+                if not item["more"]:
+                    out.append("\t\t\t\t\t{ %s }," % ", ".join(fields))
+                    continue
+                out.append("\t\t\t\t\t{ %s, more = {" % ", ".join(fields))
+                out += ["\t\t\t\t\t\t%s," % lua_string(t) for t in item["more"]]
+                out.append("\t\t\t\t\t} },")
+            out.append("\t\t\t\t} },")
+        out.append("\t\t\t} },")
     out += ["\t}", "end", ""]
     return "\n".join(out)
 
@@ -161,6 +258,7 @@ def main():
     if not releases:
         print("CHANGELOG.md: no '## <version>' headings found.", file=sys.stderr)
         return 1
+    unused = add_media(releases)
     text = render(releases)
     current = OUT.read_text(encoding="utf-8").replace("\r\n", "\n") if OUT.exists() else None
 
@@ -177,6 +275,8 @@ def main():
         print("Wrote %s (%d versions)." % (OUT.name, len(releases)))
     else:
         print("%s is up to date (%d versions)." % (OUT.name, len(releases)))
+    for name in unused:
+        print("Note: there is a picture or icon for %r, but no note with that name." % name)
     return 0
 
 

@@ -95,7 +95,7 @@ zip (`mklink /J AddOns\BetterTransmog_Icons AddOns\BetterTransmog\BetterTransmog
       Items / Spells filters work, the picked icon is the one that is saved, Escape in the search box only
       clears it. `dagger` also finds knives; the Items and Spells menus show categories; hovering an icon shows its
       name. `/dump C_AddOns.IsAddOnLoaded("BetterTransmog_Icons")` is false until the first search, category or hover.
-- [ ] "Show missing" (Filter menu; Sources on Forever's Items tab), armor and weapons: dimmed cards with
+- [ ] "Show missing" (Sources menu on the Items tab, Filter menu on the Sets tab), armor and weapons: dimmed cards with
       names and pictures, a click only previews, applying costs nothing extra, search works, the count is right.
 - [ ] Color search (Items and Sets tabs): the color button sits between the search box and the filter, also at the
       narrowest window. A swatch filters the grid; "Match my outfit", "Exact color..." and right-click > "Find
@@ -110,7 +110,8 @@ zip (`mklink /J AddOns\BetterTransmog_Icons AddOns\BetterTransmog\BetterTransmog
       ADDON_ACTION_FORBIDDEN / BLOCKED).
 - [ ] Minimap button: left-click outfits, right-click settings, Shift-click what's new, drag works.
       The Addon Compartment entry works the same.
-- [ ] `/btm changelog` shows the new notes correctly.
+- [ ] `/btm since <last released version>` shows the new notes correctly: short lines, every line opens, pictures show.
+      (New pictures only appear after a full restart of the game.)
 - [ ] Esc > Options > AddOns > BetterTransmog opens; searching "transmog" / "outfit" / "zoom" finds
       the settings.
 - [ ] With **BetterWardrobe**: no overlapping buttons; its tabs reflow when resizing; its UI toggle works; Items, Sets, Extra Sets and Custom Sets show our page controls (centered, no second page box or first/last buttons); its Items Filter menu has "Show missing" and it works; one color button per tab (ours) that also filters its Sets and Extra Sets tabs, and its own button is back with "Color search" off.
@@ -130,7 +131,9 @@ in-game What's new window (through the generated `ChangelogData.lua`).
    ```
 
    The heading must match the tag **exactly** (including the `v`, and `-beta1` for a beta).
-2. Read the notes as a player would: short, what changed for *them*. Group them under `### New`,
+2. Read the notes as a player would: short, what changed for *them*. Each note is one line in the window:
+   `- **Name.** One short sentence.`, with the details in nested bullets. New pictures: `/btm shots` in a dev checkout, then
+   `python tools/whats_new_pictures.py`. Group them under `### New`,
    `### Improved`, `### Fixed` or `### Removed` (these get colors in game). Supported formatting:
    `-` bullets (indent 2 spaces to nest), paragraphs, `**bold**`, `` `code` ``.
 3. Regenerate and verify:
@@ -170,7 +173,7 @@ would never reach GitHub, and nothing would be published.
    Same on Wago (https://addons.wago.io).
 3. GitHub → **Releases**: a release for the tag with the zip.
 4. Optional: install the CurseForge zip in a clean AddOns folder and log in. The version in game (and in
-   the What's new window, "Installed:") must be the tag.
+   the What's new window, All versions > "Installed:") must be the tag.
 
 After the release, new work goes under a fresh `## Unreleased` heading at the top of `CHANGELOG.md`.
 

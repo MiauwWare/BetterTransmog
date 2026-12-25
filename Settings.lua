@@ -169,8 +169,8 @@ local function BuildSettings()
 
     Settings.CreateCheckbox(category,
         Proxy("showWhatsNew", Settings.VarType.Boolean, "Show what's new after an update"),
-        "Open the What's new window once after BetterTransmog is updated. Off by default: you then get a "
-        .. "single chat line after an update, and /btm changelog opens the window.")
+        "Open the What's new window once after BetterTransmog is updated.\n\nWhen off, you get a single chat "
+        .. "line instead, and /btm changelog opens the window.")
 
     Button("What's new / changelog", "Open changelog", function() ns.ShowChangelog() end,
         "Show the changes of the latest version and of every earlier version. Also: /btm changelog, "

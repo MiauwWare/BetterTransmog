@@ -254,7 +254,7 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 - Grid reflow is coalesced to once per frame and only re-lays out when the result would change
   (re-laying out reloads every model on the page).
 - Changelog data is wrapped in `ns.GetChangelogData()` (built on first open); the window renders only
-  the selected version from pooled font strings.
+  what it shows, from pooled regions.
 
 ## Color data (`BetterTransmog_Colors`, tools/colors)
 
@@ -309,7 +309,7 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 | `CopyTransmog.lua` | Copy another player's transmog (`ns.CopyTransmog.Start(unit, guid)`, `ns.CopyTargetTransmog`, `ns.UpdateCopyButton`): unit menu entries, inspect window button (created when `Blizzard_InspectUI` loads), inspect request (one at a time, 5 s timeout), dressing room (undress, put on, retry pieces that return `DataPending`). |
 | `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`) + `BetterTransmog_OnAddonCompartment*` globals. |
 | `ChangelogData.lua` | **GENERATED** from `CHANGELOG.md` by `tools/make_changelog.py`. Never edit by hand. |
-| `Changelog.lua` | What's new window (`ns.ShowChangelog/ToggleChangelog`); after an update: one chat line, or the window if `showWhatsNew` (default **off**). |
+| `Changelog.lua` | What's new window (`ns.ShowChangelog/ToggleChangelog`): one line per change, details (and picture) on click, everything since the player's last version merged after an update; "All versions" is one list, indented by major > minor > patches; the same file in all of Miauwware's addons except `COMMAND`; after an update the window opens once, or one chat line if `showWhatsNew` is off (default **on**; turned on once for existing players by `TurnOnWhatsNew` in Core.lua, never again after that). |
 | `Settings.xml` / `Settings.lua` | Credit row template, settings category, copy-link popup, `ns.OpenSettings`. |
 | `media/logo.blp` | In-game icon (`## IconTexture`, minimap button). Shipped. |
 | `art/` | Screenshots for the CurseForge page. Not shipped. |
@@ -323,7 +323,7 @@ Shared state lives on the addon namespace `ns`; `_G.BetterTransmog` is a public 
 - Settings: `enhanceWindow`, `rememberPosition`, `previewWidth`, `extendedZoom`, `linkButton`, `copyTransmog`, `iconSearch`, `showMissingItems`, `showMissingSets`, `collectedCounts`, `colorSearch`, `showMinimap`, `showWhatsNew`.
 - UI state (no settings row): `colorCloseness` (slider in the color popup), `outfitListCollapsed`, `minimapAngle`, `window` (`left`, `top`, `width`,
   `height`), `outfitsWindow` (incl. `preview` = panel open; `nil` counts as open, only `false` keeps it closed), `outfitOrder` (`[UnitGUID("player")]` =
-  list of outfitIDs; outfits not in it follow in Blizzard's order), `changelogWindow`, `lastSeenVersion`, `blizzMoveHandled`.
+  list of outfitIDs; outfits not in it follow in Blizzard's order), `changelogWindow`, `lastSeenVersion`, `blizzMoveHandled`, `whatsNewTurnedOn`.
 - v2 migration (`MigrateV2` in Core.lua, runs while v2 keys exist, then deletes them):
   `TransmogFrame.CharacterPreviewFrameWidth` → `previewWidth`, `TransmogFrame.RestoreFramePosition` →
   `rememberPosition`, `MinimapButton.Hidden` → `showMinimap`, `MinimapButton.minimapPos` → `minimapAngle`,
@@ -348,6 +348,13 @@ Feeds CurseForge/Wago (`.pkgmeta` manual-changelog) and the in-game What's new w
 docstring): `## vX.Y.Z (date)`, `### New/Improved/Fixed/Removed`, `-` bullets (2-space nesting),
 paragraphs, `**bold**`, `` `code` ``. No images. New work goes under `## Unreleased`. Always regenerate
 after editing (`python tools/make_changelog.py`).
+
+Each note is one line in the window: `- **Name.** One short sentence.` Everything after that sentence, and nested
+bullets, show when the player opens the line; end them with `Where: ...`. Pictures are optional:
+`media/whats-new/<name-in-lower-case-with-dashes>.jpg`, 512x256 or 1024x512; icons for new features: `tools/whats_new_icons.json`.
+`/btm shots` (dev checkouts only: `tools/WhatsNewShots.lua`, between `#@do-not-package@` markers in the TOC) sets up each
+feature at a transmogrifier and takes its screenshot; `tools/whats_new_pictures.py` cuts the pictures out. Add a shot there for a
+new feature. `/btm since v3.3.0` shows the window as after an update from that version.
 
 ## Conventions
 
