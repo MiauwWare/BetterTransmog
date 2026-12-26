@@ -223,6 +223,28 @@ function Window.Refresh()
     if ns.db.enhanceWindow then BeginSession() else EndSession() end
 end
 
+-- A small "put it back" button for a title bar (Collections window, dressing room). what: the window's name.
+function ns.CreateResetButton(parent, what, onClick)
+    local button = CreateFrame("Button", nil, parent)
+    button:SetSize(18, 18)
+    -- Blizzard draws the window's border (frame level 500) and title bar (510) far above the window itself.
+    button:SetFrameLevel((parent.TitleContainer or parent):GetFrameLevel() + 10)
+    button:SetNormalTexture("Interface\\Buttons\\UI-RefreshButton")
+    button:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    button:SetScript("OnClick", function()
+        GameTooltip_Hide()
+        onClick()
+    end)
+    button:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Reset size and position")
+        GameTooltip:AddLine("Puts the " .. what .. " back to its normal size and place.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", GameTooltip_Hide)
+    return button
+end
+
 -- Forget the saved size and position; an open window goes back to the default size, centered.
 function Window.Reset()
     wipe(ns.db.window)
@@ -232,7 +254,9 @@ function Window.Reset()
         frame:ClearAllPoints()
         frame:SetPoint("CENTER", UIParent, "CENTER")
     end
-    ns.Print("Transmog window size and position reset.")
+    ns.Collections.Reset()
+    ns.DressingRoom.Reset()
+    ns.Print("Size and position of the transmog window, Collections window and dressing room reset.")
 end
 ns.ResetWindow = Window.Reset
 

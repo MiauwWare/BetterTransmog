@@ -12,11 +12,13 @@ Works on **Retail** and **WoW Forever**, from the same download.
 ## Features
 
 - **Bigger transmog window**: move it and resize it; the appearance grid grows with it.
+- **Bigger Collections window**: the Appearances tab grows too, with color search, armor types and page jumping.
 - **Outfits window**: preview, wear, lock and reorder your saved outfits, no transmogrifier needed.
 - **Search by color**, or find what matches your outfit.
 - **Missing appearances and sets**, with where to get them and how much you have collected.
+- **Dressing room** you can move and resize.
 - **Copy another player's transmog** onto your own character.
-- **Search outfit icons** by name instead of scrolling through thousands.
+- **Search icons by name** wherever you pick one: outfits, macros, equipment sets, bank tabs.
 - **Jump to any page**, zoom in further, and link your outfit in chat.
 - **Light**: no libraries, and it does nothing until you open one of its windows.
 

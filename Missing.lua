@@ -428,6 +428,8 @@ local function ItemTooltip(tab, info)
     return complete
 end
 
+Missing.ItemTooltip = ItemTooltip -- fills GameTooltip; false while item names are still loading
+
 local function SetTooltip(set, data)
     GameTooltip:SetText(set.name or "")
     if set.label and set.label ~= "" then GameTooltip:AddLine(set.label, 1, 1, 1) end
@@ -604,6 +606,11 @@ local ANY, MAIN_ONLY, OFF_ONLY = 0, 5, 6 -- kinds in the list; 1-4 are the armor
 
 local unlisted = {}      -- ["category:armor type:slot"] = { appearance info with .sources, ... }
 local collectedByID = {} -- [visualID] = bool, until the collection changes
+local watchingCollection = false
+
+-- The best armor each class ever gets to wear: warrior, paladin, hunter, rogue, priest, death knight, shaman,
+-- mage, warlock, monk, druid, demon hunter, evoker.
+local BEST_ARMOR = { 4, 4, 3, 2, 1, 4, 3, 1, 1, 2, 2, 2, 3 }
 
 -- The armor type the tab shows: "Head (Cloth)". nil for weapons, cloaks...
 local function ArmorType(tab)
@@ -615,11 +622,11 @@ local function ArmorType(tab)
         or option == Option.ArmorMail and 3 or option == Option.ArmorPlate and 4 or nil
 end
 
-local function ReadList(category, armorType, slot)
+-- fitsArmor(kind): is this armor type (1-4) wanted?
+local function ReadList(category, slot, classID, fitsArmor)
     local list, byID = {}, {}
     local packed = ns.AppearanceList[category]
     if not packed then return list end
-    local _, _, classID = UnitClass("player")
     local classBit = 2 ^ ((classID or 1) - 1)
     for a, b, c, d, e, f, g, kind, who in packed:gmatch("(%S)(%S)(%S)(%S)(%S)(%S)(%S)(%S)(%S)") do
         kind, who = DIGIT[kind:byte()], DIGIT[who:byte()]
@@ -629,7 +636,7 @@ local function ReadList(category, armorType, slot)
         elseif kind == OFF_ONLY then
             fits = slot ~= MAIN_HAND
         else
-            fits = kind == ANY or armorType == nil or kind == armorType
+            fits = kind == ANY or fitsArmor(kind)
         end
         if fits and (who == 0 or math.floor(ns.AppearanceList.classes[who] / classBit) % 2 == 1) then
             local visualID = (DIGIT[a:byte()] * 64 + DIGIT[b:byte()]) * 64 + DIGIT[c:byte()]
@@ -650,6 +657,10 @@ local function ReadList(category, armorType, slot)
 end
 
 local function IsCollected(info)
+    if not watchingCollection then
+        watchingCollection = true
+        ns.RegisterEvent("TRANSMOG_COLLECTION_UPDATED", function() wipe(collectedByID) end)
+    end
     local collected = collectedByID[info.visualID]
     if collected == nil then
         local known = Collection.GetAppearanceInfoBySource(info.sources[1])
@@ -663,6 +674,19 @@ local function IsCollected(info)
     return collected
 end
 
+local function PlayerClass()
+    local _, _, classID = UnitClass("player")
+    return classID or 1
+end
+
+local function NotCollected(all)
+    local list = {}
+    for _, info in ipairs(all) do
+        if not IsCollected(info) then list[#list + 1] = info end
+    end
+    return list
+end
+
 local function ListKey(tab)
     return tab:GetActiveCategory() .. ":" .. (ArmorType(tab) or 0) .. ":" .. (tab:GetTransmogLocation():GetSlotID() or 0)
 end
@@ -672,18 +696,20 @@ local function Unlisted(tab)
     local location, category = tab:GetTransmogLocation(), tab:GetActiveCategory()
     if not (ns.AppearanceList and location and category) or location:IsIllusion() then return nil end
     local key = ListKey(tab)
-    if not unlisted[key] then unlisted[key] = ReadList(category, ArmorType(tab), location:GetSlotID()) end
-    local list = {}
-    for _, info in ipairs(unlisted[key]) do
-        if not IsCollected(info) then list[#list + 1] = info end
+    if not unlisted[key] then
+        local armorType = ArmorType(tab)
+        unlisted[key] = ReadList(category, location:GetSlotID(), PlayerClass(), function(kind)
+            return armorType == nil or kind == armorType
+        end)
     end
-    return list
+    return NotCollected(unlisted[key])
 end
 
 -- The client's search and source filter only cover what it lists. Item names it has not loaded yet are asked
 -- for, and the list is built again when they arrive.
 local nameLoader
 local asked, waitingFor = {}, 0 -- [itemID] = true while waiting, false after
+local searchedCollections = false -- the Collections window's list was last built with a search text
 
 local function OnItemName(_, _, itemID)
     if not asked[itemID] then return end
@@ -694,7 +720,8 @@ local function OnItemName(_, _, itemID)
     nameLoader.queued = true
     C_Timer.After(0.2, function()
         nameLoader.queued = false
-        if itemsTab:IsVisible() and itemsTab.SearchBox and itemsTab.SearchBox:GetText() ~= "" then ns.Grid.Refresh() end
+        if itemsTab and itemsTab:IsVisible() and itemsTab.SearchBox and itemsTab.SearchBox:GetText() ~= "" then ns.Grid.Refresh() end
+        if searchedCollections then ns.CollectionsGrid.Refresh() end
     end)
 end
 
@@ -717,8 +744,8 @@ local function AllSourceTypes()
     return not Collection.AreAllSourceTypeFiltersChecked or Collection.AreAllSourceTypeFiltersChecked()
 end
 
-local function FilterUnlisted(tab, list)
-    local text = tab.SearchBox and strtrim(tab.SearchBox:GetText() or ""):lower() or ""
+local function FilterUnlisted(searchBox, list)
+    local text = searchBox and strtrim(searchBox:GetText() or ""):lower() or ""
     local allTypes = AllSourceTypes()
     if text == "" and allTypes then return list end
     local result = {}
@@ -738,6 +765,23 @@ local function FilterUnlisted(tab, list)
         if keep then result[#result + 1] = info end
     end
     return result
+end
+
+local function CompareUnlisted(a, b) return a.visualID > b.visualID end
+
+-- For the Collections window (CollectionsGrid.lua), which has no armor types but a choice of class: what is
+-- missing in a category for that class, newest first.
+function Missing.ForCollections(category, slot, classID, searchBox)
+    if not (ns.AppearanceList and category) then return {} end
+    if not classID or classID == 0 then classID = PlayerClass() end
+    local key = "class" .. classID .. ":" .. category .. ":" .. (slot or 0)
+    if not unlisted[key] then
+        local best = BEST_ARMOR[classID] or 4
+        unlisted[key] = ReadList(category, slot, classID, function(kind) return kind <= best end)
+        table.sort(unlisted[key], CompareUnlisted)
+    end
+    searchedCollections = searchBox ~= nil and searchBox:GetText() ~= ""
+    return FilterUnlisted(searchBox, NotCollected(unlisted[key]))
 end
 
 ---------------------------------------------------------------------------
@@ -826,7 +870,7 @@ local function MissingItems(kind, tab, base)
         listed[info.visualID or 0] = true
         if IsMissingItem(info) and info.visualID ~= skip then Add(info) end
     end
-    for _, info in ipairs(extra and FilterUnlisted(tab, extra) or {}) do
+    for _, info in ipairs(extra and FilterUnlisted(tab.SearchBox, extra) or {}) do
         if not listed[info.visualID] then Add(info) end
     end
     if count == 0 then return nil end
@@ -1252,9 +1296,6 @@ ns.OnTransmogLoaded(function(frame)
         if setsTab then SetUpSets() end
     end
 
-    if ns.AppearanceList then
-        ns.RegisterEvent("TRANSMOG_COLLECTION_UPDATED", function() wipe(collectedByID) end)
-    end
     hooksecurefunc(itemsTab, "SetCollectionEntries", UpdateSlotCount)
     itemsTab:HookScript("OnSizeChanged", UpdateSlotCount)
     WatchCards(tc.SetsFrame)

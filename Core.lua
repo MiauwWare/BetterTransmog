@@ -22,9 +22,12 @@ ns.DEFAULTS = {
     extendedZoom = true,      -- zoom the character preview further in and out
     linkButton = true,        -- "Link outfit" button on the character preview
     copyTransmog = true,      -- "Copy transmog" in players' right-click menus and on the inspect window
-    iconSearch = true,        -- search box and quick filters in the outfit name/icon popup
+    iconSearch = true,        -- search box and quick filters wherever you pick an icon
     showMissingItems = false, -- Items tab: also list appearances you have not collected
     showMissingSets = false,  -- Sets tab: also list sets you have no piece of
+    enhanceCollections = true, -- Collections window: movable, Appearances resizable with our own grid and page controls
+    showMissingCollections = false, -- Collections window, WoW Forever: also list appearances you have not collected
+    enhanceDressingRoom = true, -- dressing room: movable and resizable
     collectedCounts = true,   -- "42 / 310 collected" on the Items tab, "3/8" on set cards
     colorSearch = true,       -- color button in the Items and Sets tabs, "Find similar colors" in their menus
     colorCloseness = 5,       -- how close colors must match, 1 (loose) - 10 (slider in the color popup)
@@ -32,11 +35,16 @@ ns.DEFAULTS = {
     minimapAngle = 225,       -- degrees around the minimap
     showWhatsNew = true,      -- open the What's new window once after an update (off: a chat line)
     window = {},              -- transmog window: left, top (UIParent coordinates), width, height
-    outfitsWindow = {},       -- Outfits window: point, relPoint, x, y, height, preview (panel open; nil = open)
+    collectionsWindow = {},   -- Collections window: x, y (UIParent coordinates of the corner next to its tabs), width, height (Appearances only)
+    dressingRoom = {},        -- dressing room: left, top (UIParent coordinates), full / small = { width, height } (its two forms)
+    armorTypes = {},          -- Collections window: [class ID] = { cloth, leather, mail, plate, other = true }; no entry = all
+    outfitsWindow = {},       -- Outfits window: point, relPoint, x, y, height, previewWidth, preview (panel open; nil = open)
     outfitOrder = {},         -- Outfits window list order: [player GUID] = { outfitID, ... }
+    outfitPreviewZoom = {},   -- Outfits window preview: [player GUID] = camera distance
     changelogWindow = {},     -- What's new window: point, relPoint, x, y, tall (height, once resized)
     -- lastSeenVersion (no default): the addon version the player last logged in with
     -- blizzMoveHandled (no default): BlizzMove was told once to leave the transmog window alone
+    -- blizzMoveCollections, blizzMoveDressingRoom (no default): the same for the Collections window and the dressing room
     -- whatsNewTurnedOn (no default): showWhatsNew was turned on once (see TurnOnWhatsNew)
 }
 
@@ -119,22 +127,29 @@ events:SetScript("OnEvent", function(_, event, ...)
     for i = 1, #list do list[i](event, ...) end
 end)
 
--- Runs fn once Blizzard's transmog window exists (it is load-on-demand: usually on the first visit to
--- a transmogrifier). Runs right away if it is already loaded.
-local transmogCallbacks = {}
-function ns.OnTransmogLoaded(fn)
-    if transmogCallbacks == nil then
-        fn(TransmogFrame)
+-- Runs fn once a load-on-demand Blizzard addon is loaded; right away if it already is.
+local waiting = {} -- [addon name] = { fn, ... }, or false once it is loaded
+function ns.OnAddOnLoaded(addon, fn)
+    if waiting[addon] == false then
+        fn()
     else
-        transmogCallbacks[#transmogCallbacks + 1] = fn
+        waiting[addon] = waiting[addon] or {}
+        waiting[addon][#waiting[addon] + 1] = fn
     end
 end
 
-local function TransmogLoaded()
-    if transmogCallbacks == nil or not TransmogFrame then return end
-    local list = transmogCallbacks
-    transmogCallbacks = nil
-    for i = 1, #list do list[i](TransmogFrame) end
+local function AddOnLoaded(addon)
+    local list = waiting[addon]
+    if not list then return end
+    waiting[addon] = false
+    for i = 1, #list do list[i]() end
+end
+
+-- Blizzard's transmog window usually loads on the first visit to a transmogrifier.
+function ns.OnTransmogLoaded(fn)
+    ns.OnAddOnLoaded(ns.Compat.TRANSMOG_ADDON, function()
+        if TransmogFrame then fn(TransmogFrame) end
+    end)
 end
 
 ns.RegisterEvent("ADDON_LOADED", function(_, name)
@@ -146,9 +161,11 @@ ns.RegisterEvent("ADDON_LOADED", function(_, name)
         ns.db = ApplyDefaults(db, ns.DEFAULTS)
         BetterTransmogAccountDB = ns.db
         if ns.OnLoaded then ns.OnLoaded() end
-        if ns.Compat.IsAddOnLoaded(ns.Compat.TRANSMOG_ADDON) then TransmogLoaded() end
-    elseif name == ns.Compat.TRANSMOG_ADDON and ns.db then
-        TransmogLoaded()
+        for addon in pairs(waiting) do
+            if ns.Compat.IsAddOnLoaded(addon) then AddOnLoaded(addon) end
+        end
+    elseif ns.db then
+        AddOnLoaded(name)
     end
 end)
 
@@ -173,7 +190,7 @@ function ns.RunCommand(msg)
     elseif cmd == "changelog" or cmd == "changes" or cmd == "whatsnew" or cmd == "news" then
         if ns.ToggleChangelog then ns.ToggleChangelog() end
     elseif cmd == "reset" then
-        if ns.ResetWindow then ns.ResetWindow() end
+        ns.ResetWindow()
     else
         Help()
     end

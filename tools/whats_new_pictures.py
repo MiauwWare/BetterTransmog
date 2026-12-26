@@ -2,9 +2,14 @@
 """Make the pictures of the What's new window (media/whats-new/<name>.jpg).
 
 1. In a dev checkout, open the transmog window at a transmogrifier and type `/btm shots`
-   (tools/WhatsNewShots.lua), then reload when it asks.
+   (tools/WhatsNewShots.lua), then reload when it asks. Then the same with the Collections window open on its
+   Appearances tab: it has pictures of its own. `/btm shots <words>` takes only the pictures you name.
 2. python tools/whats_new_pictures.py                  # cut the pictures out of those screenshots
    python tools/whats_new_pictures.py --install "d:/World of Warcraft" --client _retail_
+
+A picture that is there already is kept (it may be released, and be a better one). To replace it, name it, or a word
+of its name:
+   python tools/whats_new_pictures.py jump-to-a-page
 
 Or from any image of your own (the middle is used if it is not twice as wide as high):
    python tools/whats_new_pictures.py --name jump-to-a-page --from art/my-screenshot.png
@@ -84,6 +89,7 @@ def find_screenshot(folder, stamp):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("words", nargs="*", help="only pictures with one of these words in their name, replacing existing ones")
     parser.add_argument("--install", default="d:/World of Warcraft", help="the game's folder")
     parser.add_argument("--client", default="_retail_", help="_retail_ or _forever_")
     parser.add_argument("--name", help="with --from: the picture's name")
@@ -99,6 +105,11 @@ def main():
     client = Path(args.install) / args.client
     missing = 0
     for shot in read_shots(client):
+        if args.words and not any(word in shot["name"] for word in args.words):
+            continue
+        if not args.words and (OUT / (shot["name"] + ".jpg")).exists():
+            print("%s: kept the one that is there (name it to replace it)" % shot["name"])
+            continue
         path = find_screenshot(client / "Screenshots", shot["time"])
         if not path:
             print("No screenshot found for %s (%s)" % (shot["name"], shot["time"]), file=sys.stderr)

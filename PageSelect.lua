@@ -3,6 +3,7 @@
 -- Blizzard's stock ones) become  |<  <  Page 3 / 27  >  >|
 --   * click the page number to type a page: Enter goes there, Escape or a click elsewhere cancels,
 --   * first page / last page buttons.
+-- The Collections window's Appearances tab has the same ones (CollectionsGrid.lua).
 -- Works with "Enhance the transmog window" on or off. Built the first time a grid is shown.
 -- Better Wardrobe's page controls are taken over too: its own page box and buttons are hidden, ours used.
 --
@@ -284,6 +285,10 @@ local function Build(grid)
     hooksecurefunc(paging, "Layout", function() Sync(state) end)
     Sync(state)
 end
+
+-- For our own grid in the Collections window (CollectionsGrid.lua): grid.PagingControls is made with Blizzard's
+-- PagingControlsHorizontalTemplate.
+ns.PageSelect = { Build = Build }
 
 ---------------------------------------------------------------------------
 -- Finding the grids

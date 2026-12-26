@@ -6,9 +6,11 @@ CHANGELOG.md is the ONLY place release notes are written. It is also what CurseF
 
     python tools/make_changelog.py           # rewrite ChangelogData.lua, add missing pictures to CHANGELOG.md
     python tools/make_changelog.py --check   # exit 1 if either is out of date
+    python tools/make_changelog.py --stamp-beta v1.3.0-beta1   # only for GitHub Actions, see below
 
 In GitHub Actions on a tag push, --check also requires that the newest version heading equals the
-tag (so a release can't ship with "## Unreleased" or a forgotten heading).
+tag (so a release can't ship with "## Unreleased" or a forgotten heading). A beta tag (v1.3.0-beta1) may
+keep "## Unreleased": --stamp-beta then puts the beta's name there, only in the files that get packaged.
 
 How a note becomes a row in the window: "- **Name.** First sentence. The rest." shows the name and the
 first sentence; the rest and any nested bullets show when the player opens the row. So: a short name, one
@@ -18,7 +20,8 @@ without a name is shown as plain text.
 Pictures and icons go by the name in lower case with dashes ("Search by color" -> search-by-color):
     media/whats-new/<name>.jpg      shown in the opened row (tools/whats_new_pictures.py makes them)
     tools/whats_new_icons.json      {"<name>": <the icon's file ID>}, for rows under New
-Both are optional. This script also puts the picture below its note in CHANGELOG.md, for CurseForge and GitHub: never
+Every note under New in the newest version needs an icon: without one, --check fails. A picture is wanted wherever
+there is something to see; this script lists the notes that have none. It also puts the picture below its note in CHANGELOG.md, for CurseForge and GitHub: never
 write picture links by hand. They point at the main branch, so don't move or rename pictures that were released.
 
 Supported Markdown (keep notes to this subset):
@@ -34,6 +37,7 @@ Supported Markdown (keep notes to this subset):
 No dependencies; Python 3.8+.
 """
 
+import datetime
 import json
 import os
 import re
@@ -46,6 +50,8 @@ OUT = ROOT / "ChangelogData.lua"
 PICTURES = ROOT / "media" / "whats-new"
 ICONS = ROOT / "tools" / "whats_new_icons.json"
 
+BETA_RE = re.compile(r"^v\d+\.\d+\.\d+-beta\d+$")
+UNRELEASED_RE = re.compile(r"^##[ \t]+unreleased[ \t]*$", re.IGNORECASE | re.MULTILINE)
 VERSION_RE = re.compile(r"^##\s+(?P<rest>.+?)\s*$")
 SECTION_RE = re.compile(r"^###\s+(?P<title>.+?)\s*$")
 BULLET_RE = re.compile(r"^(?P<indent>\s*)[-*+]\s+(?P<text>.*)$")
@@ -202,6 +208,12 @@ def add_media(releases):
     return sorted((pictures | set(icons)) - used)
 
 
+def without_media(releases, key):
+    """The notes under New in the newest version that have no "icon" / "picture", by their slug."""
+    return [item["slug"] or item["line"] for sec in (releases[0]["sections"] if releases else [])
+            if (sec["title"] or "").lower() == "new" for item in sec["items"] if not item.get(key)]
+
+
 def with_pictures(markdown):
     """CHANGELOG.md with every picture below the first line of its note (the newest note with that name)."""
     tocs = sorted(ROOT.glob("*.toc"))
@@ -271,11 +283,13 @@ def render(releases):
 
 
 def check_tag(releases):
-    """On a GitHub tag build: the newest heading must be the tag being released."""
+    """On a GitHub tag build: the newest heading must be the tag being released (or Unreleased, for a beta)."""
     if os.environ.get("GITHUB_REF_TYPE") != "tag":
         return True
     tag = os.environ.get("GITHUB_REF_NAME", "")
     top = releases[0]["version"] if releases else None
+    if BETA_RE.match(tag) and top and top.lower() == "unreleased":
+        return True
     if top != tag:
         print("CHANGELOG.md: newest heading is %r but the release tag is %r. Rename the top "
               "heading to '## %s (YYYY-MM-DD)' and regenerate." % (top, tag, tag), file=sys.stderr)
@@ -283,9 +297,21 @@ def check_tag(releases):
     return True
 
 
+def stamp_beta(raw, tag):
+    """"## Unreleased" -> "## <beta tag> (today)", so testers see the notes of the build they run."""
+    if not BETA_RE.match(tag):
+        sys.exit("--stamp-beta: %r is not a beta version like v1.3.0-beta1." % tag)
+    heading = "## %s (%s)" % (tag, datetime.date.today().isoformat())
+    return UNRELEASED_RE.sub(heading, raw.replace("\r\n", "\n"), count=1)
+
+
 def main():
-    check = "--check" in sys.argv[1:]
+    args = sys.argv[1:]
+    check = "--check" in args
     raw = SRC.read_bytes().decode("utf-8")
+    if args[:1] == ["--stamp-beta"]:
+        raw = stamp_beta(raw, args[1] if len(args) > 1 else "")
+        SRC.write_bytes(raw.encode("utf-8"))
     markdown = raw.replace("\r\n", "\n")
     pictured = with_pictures(markdown)
     releases = parse(pictured)
@@ -294,10 +320,13 @@ def main():
         return 1
     unused = add_media(releases)
     text = render(releases)
+    no_icon = without_media(releases, "icon")
+    if no_icon:
+        print("New notes without an icon (add them to tools/whats_new_icons.json): " + ", ".join(no_icon), file=sys.stderr)
     current = OUT.read_text(encoding="utf-8").replace("\r\n", "\n") if OUT.exists() else None
 
     if check:
-        ok = True
+        ok = not no_icon
         if pictured != markdown:
             print("CHANGELOG.md misses pictures: run `python tools/make_changelog.py` and commit it.", file=sys.stderr)
             ok = False
@@ -307,6 +336,9 @@ def main():
             ok = False
         return 0 if (check_tag(releases) and ok) else 1
 
+    no_picture = without_media(releases, "picture")
+    if no_picture:
+        print("New notes without a picture (is there something to see?): " + ", ".join(no_picture))
     if pictured != markdown:
         SRC.write_bytes((pictured.replace("\n", "\r\n") if "\r\n" in raw else pictured).encode("utf-8"))
         print("Added pictures to CHANGELOG.md.")

@@ -32,6 +32,8 @@ Compat.LoadAddOn = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
 
 -- Blizzard's transmog window lives in this load-on-demand addon (TransmogFrame).
 Compat.TRANSMOG_ADDON = "Blizzard_Transmog"
+-- And the Collections window in this one (CollectionsJournal, WardrobeCollectionFrame).
+Compat.COLLECTIONS_ADDON = "Blizzard_Collections"
 
 ---------------------------------------------------------------------------
 -- Time
@@ -105,6 +107,15 @@ Compat.hasCopyTransmog = NotifyInspect ~= nil and CanInspect ~= nil
 -- Is Blizzard's gamepad interface on? Retail then draws and places the transmog page controls differently.
 function Compat.IsGamepadUI()
     return InputUtil ~= nil and InputUtil.IsGamepadUIEnabled ~= nil and InputUtil.IsGamepadUIEnabled() or false
+end
+
+---------------------------------------------------------------------------
+-- Collections window
+---------------------------------------------------------------------------
+
+-- Its tabs: down the right side (Forever) or along the bottom (Retail)? Only ask once it is loaded.
+function Compat.HasCollectionsSideTabs()
+    return BLIZZARD_COLLECTIONS_TAB_STYLE ~= nil and BLIZZARD_COLLECTIONS_TAB_STYLE == BLIZZARD_COLLECTIONS_TAB_STYLE_SIDE
 end
 
 ---------------------------------------------------------------------------

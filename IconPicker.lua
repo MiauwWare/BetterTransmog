@@ -1,8 +1,11 @@
 -- BetterTransmog: Icon picker
--- Search box and quick filters in Blizzard's outfit name/icon popup (TransmogFrame.OutfitPopup).
+-- Search box and quick filters in every window where you pick an icon: outfits, macros, equipment sets, bank
+-- and guild bank tabs, and other addons' windows, as long as they are built on Blizzard's icon popup
+-- (IconSelectorPopupFrameTemplate). All of those call the template's OnShow and OnHide, so one hook on each
+-- finds them all. Every popup gets its own row of controls and its own state (`popups`).
 --
--- The popup opens exactly as Blizzard built it (its list starts with the viewed outfit's icons). Only
--- once the player types or picks a filter does its icon grid get our list, through the grid's own
+-- The popup opens exactly as Blizzard built it (its list starts with the icons of the outfit, your spells or your
+-- gear). Only once the player types or picks a filter does its icon grid get our list, through the grid's own
 -- public method (SetSelectionsDataProvider); Blizzard puts its list back each time the popup opens.
 -- Okay saves the texture of the "current icon" button, never a list position, so all we have to keep
 -- right is the grid's selected index (Reselect).
@@ -25,20 +28,31 @@ local TYPING_DELAY = 0.1   -- seconds to wait for the next letter
 
 local FILTERS = {
     { key = "all", text = "All", width = 36 },
-    { key = "outfit", text = "This outfit", width = 72 },
+    { key = "mine", width = 72 },               -- text: see MINE; hidden where the popup has no icons of its own
     { key = "items", text = "Items", all = "All items", width = 92 },   -- all: has a menu of categories
     { key = "spells", text = "Spells", all = "All spells", width = 92 },
 }
 
+-- What the popup itself puts at the start of its list (its icon provider's extraIconType).
+local ExtraType = IconDataProviderExtraType or {}
+local MINE = {}
+if ExtraType.Transmog then MINE[ExtraType.Transmog] = "This outfit" end
+if ExtraType.Equipment then MINE[ExtraType.Equipment] = "Equipped" end
+if ExtraType.Spellbook then MINE[ExtraType.Spellbook] = "My spells" end
+
 local find, sub, byte, gsub, match, gmatch = string.find, string.sub, string.byte, string.gsub, string.match, string.gmatch
 local strlower, tonumber, type = string.lower, tonumber, type
 
-local popup, row           -- Blizzard's popup; our row of controls (built on first use)
-local active = false       -- the popup is open with our controls
-local filter = "all"
-local category             -- of the Items or Spells menu (see IconWords.lua), or nil
-local words, wordsKey = {}, ""
-local list                 -- the icons shown while our list is in the grid (nil: Blizzard's list is)
+-- [Blizzard's popup] = our state, or false for one we can't use:
+--   popup, row          the popup and our row of controls (built on first use)
+--   active              it is open with our controls
+--   filter, category    the chosen button, and the category of its menu (see IconWords.lua) or nil
+--   words, wordsKey     what the player typed
+--   list                the icons shown while our list is in the grid (nil: Blizzard's list is)
+local popups = {}
+
+-- What the search that is running looks for (one at a time).
+local words, category = {}, nil
 
 ---------------------------------------------------------------------------
 -- Icon names
@@ -229,8 +243,16 @@ end
 -- The icon list
 ---------------------------------------------------------------------------
 
--- The viewed outfit's icons in slot order; whatever the slot columns don't give us comes after.
-local function OutfitIcons()
+-- The icons this popup has of its own: the viewed outfit's, your gear's or your spells'. Returns the icons and
+-- true if they are spells.
+local function OwnIcons(popup)
+    local provider = popup.iconDataProvider
+    local kind = provider and provider.extraIconType
+    if not MINE[kind] then return {}, false end
+    if popup ~= (TransmogFrame and TransmogFrame.OutfitPopup) then
+        return provider.extraIcons or {}, kind == ExtraType.Spellbook
+    end
+    -- An outfit: in slot order; whatever the slot columns don't give us comes after.
     local icons = {}
     local preview = TransmogFrame.CharacterPreview
     if preview then
@@ -247,7 +269,7 @@ local function OutfitIcons()
     if TransmogFrame.GetViewedOutfitIcons then
         for _, icon in ipairs(TransmogFrame:GetViewedOutfitIcons()) do icons[#icons + 1] = icon end
     end
-    return icons
+    return icons, false
 end
 
 -- The same icon lists Blizzard's popup uses: the player's own loose files first, then the game's.
@@ -259,7 +281,8 @@ local function GameIcons(loose, game)
 end
 
 -- Runs as a coroutine (see Breathe). Returns the icons to show, best matches first, no duplicates.
-local function BuildList()
+local function BuildList(state)
+    local filter = state.filter
     local searching = #words > 0 or category ~= nil
     local ranks = searching and FindNames()
     local byRank, seen = { {}, {}, {} }, {}
@@ -290,7 +313,8 @@ local function BuildList()
 
     -- A category goes by name, so it looks through everything (see SPELL_NAMES in IconWords.lua).
     local both = filter == "all" or category ~= nil
-    if both or filter ~= "spells" then Add(OutfitIcons()) end
+    local own, areSpells = OwnIcons(state.popup)
+    if both or filter == "mine" or (filter == "spells") == areSpells then Add(own) end
     if both or filter == "spells" then Add(GameIcons(GetLooseMacroIcons, GetMacroIcons)) end
     if both or filter == "items" then Add(GameIcons(GetLooseMacroItemIcons, GetMacroItemIcons)) end
     local result = byRank[1]
@@ -314,7 +338,8 @@ local function IsIcon(icon, texture)
 end
 
 -- Marks the current icon in our list (or none, if it isn't in it).
-local function Reselect()
+local function Reselect(popup)
+    local list = popups[popup] and popups[popup].list
     if not list then return end
     local texture = popup.BorderBox.SelectedIconArea.SelectedIconButton:GetIconTexture()
     local grid = popup.IconSelector
@@ -333,35 +358,34 @@ local function Reselect()
     popup:SetSelectedIconText()
 end
 
-local function ShowMessage(text)
-    row.Message:SetText(text or "")
-end
-
-local function ShowList(icons)
-    list = icons
-    popup.IconSelector:SetSelectionsDataProvider(
+local function ShowList(state, icons)
+    state.list = icons
+    state.popup.IconSelector:SetSelectionsDataProvider(
         function(index) return icons[index] end,
         function() return #icons end)
-    Reselect()
+    Reselect(state.popup)
 
-    if #icons > 0 then
-        ShowMessage(nil)
-    elseif (#words > 0 or category) and not names then
-        ShowMessage(namesError)
-    elseif #words > 0 then
-        ShowMessage("No icons found for \"" .. strtrim(row.Search:GetText()) .. "\""
-            .. (filter == "all" and "." or " with this filter.")
-            .. "\n\nIcon names are English. Try one short word, like sword, helm or fire.")
-    else
-        ShowMessage("There are no icons to show here.")
+    local text
+    if #icons == 0 then
+        if (#state.words > 0 or state.category) and not names then
+            text = namesError
+        elseif #state.words > 0 then
+            text = "No icons found for \"" .. strtrim(state.row.Search:GetText()) .. "\""
+                .. (state.filter == "all" and "." or " with this filter.")
+                .. "\n\nIcon names are English. Try one short word, like sword, helm or fire."
+        else
+            text = "There are no icons to show here."
+        end
     end
+    state.row.Message:SetText(text or "")
 end
 
 -- No search, no filter: the list the popup opened with.
-local function ShowBlizzardList()
-    ShowMessage(nil)
-    if not list then return end
-    list = nil
+local function ShowBlizzardList(state)
+    state.row.Message:SetText("")
+    if not state.list then return end
+    state.list = nil
+    local popup = state.popup
     popup.IconSelector:SetSelectionsDataProvider(
         function(index) return popup:GetIconByIndex(index) end,
         function() return popup:GetNumIcons() end)
@@ -374,43 +398,50 @@ end
 ---------------------------------------------------------------------------
 
 local worker, thread
+local job -- the popup's state the search is for
 local wait = 0
 
-local function StopSearch()
-    thread = nil
+-- state: only if the search is for this one.
+local function StopSearch(state)
+    if state and job ~= state then return end
+    job, thread = nil, nil
     if worker then worker:Hide() end
 end
 
 local function OnUpdate(_, elapsed)
     wait = wait - elapsed
     if wait > 0 then return end
+    local state = job
     if not thread then
+        words, category = state.words, state.category
         if #words > 0 or category then LoadNames() end
         thread = coroutine.create(BuildList)
     end
     deadline = Compat.Now() + BUDGET
-    local ok, result = coroutine.resume(thread)
+    local ok, result = coroutine.resume(thread, state)
     if not ok then
         StopSearch()
         geterrorhandler()(result)
     elseif coroutine.status(thread) == "dead" then
         StopSearch()
-        ShowList(result)
+        ShowList(state, result)
     end
 end
 
--- (Re)starts the search with the current words and filter. The old list stays until the new one is ready.
-local function Update(delay)
-    StopSearch()
-    if #words == 0 and filter == "all" then
-        ShowBlizzardList()
+-- (Re)starts the search with the popup's words and filter. The old list stays until the new one is ready.
+local function Update(state, delay)
+    if #state.words == 0 and state.filter == "all" then
+        StopSearch(state)
+        ShowBlizzardList(state)
         return
     end
+    StopSearch()
     if not worker then
         worker = CreateFrame("Frame")
         worker:Hide()
         worker:SetScript("OnUpdate", OnUpdate)
     end
+    job = state
     wait = delay or 0
     worker:Show()
 end
@@ -419,16 +450,17 @@ end
 -- Icon names on hover
 ---------------------------------------------------------------------------
 
-local hooked = setmetatable({}, { __mode = "k" }) -- the grid's buttons that have our scripts
+local hooked = setmetatable({}, { __mode = "k" }) -- [button of a grid] = its popup's state, once it has our scripts
 
 local function OnIconEnter(button)
-    if not active then return end
+    local state = hooked[button]
+    if not state.active then return end
     local icon = button:GetIconTexture()
     local name = type(icon) == "number" and LoadNames() and GetName(icon)
     if not name then return end
     GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
     GameTooltip:SetText((gsub(name, "_", " ")), 1, 1, 1)
-    if #words == 0 then
+    if #state.words == 0 then
         GameTooltip:AddLine("Search for a word of this name to find similar icons.", 1, 0.82, 0, true)
     end
     GameTooltip:Show()
@@ -439,9 +471,9 @@ local function OnIconLeave(button)
 end
 
 -- Blizzard fills (and reuses) a button of the grid.
-local function OnButtonSetup(_, button)
+local function OnButtonSetup(state, button)
     if hooked[button] then return end
-    hooked[button] = true
+    hooked[button] = state
     button:HookScript("OnEnter", OnIconEnter)
     button:HookScript("OnLeave", OnIconLeave)
 end
@@ -450,35 +482,44 @@ end
 -- Controls
 ---------------------------------------------------------------------------
 
-local function RefreshButtons()
-    for _, button in ipairs(row.Buttons) do
-        local selected = button.key == filter
+local function RefreshButtons(state)
+    local provider = state.popup.iconDataProvider
+    local mine = MINE[provider and provider.extraIconType]
+    local previous
+    for _, button in ipairs(state.row.Buttons) do
+        local usable = button.key ~= "mine" or mine ~= nil
+        button:SetShown(usable)
+        if usable then
+            button:SetPoint("LEFT", previous or state.row.Search, "RIGHT", previous and 4 or 8, 0)
+            previous = button
+        end
+        local selected = button.key == state.filter
         button.Background:SetColorTexture(1, selected and 0.82 or 1, selected and 0 or 1, selected and 0.3 or 0.08)
         button:SetNormalFontObject(selected and GameFontNormalSmall or GameFontHighlightSmall)
-        button:SetText(selected and category and category.text or button.label)
+        button:SetText(selected and state.category and state.category.text or button.label or mine or "")
     end
 end
 
-local function SetFilter(key, newCategory)
-    if filter == key and category == newCategory then return end
-    filter, category = key, newCategory
-    RefreshButtons()
-    Update()
+local function SetFilter(state, key, newCategory)
+    if state.filter == key and state.category == newCategory then return end
+    state.filter, state.category = key, newCategory
+    RefreshButtons(state)
+    Update(state)
 end
 
-local function OnSearchChanged(box)
-    if not active then return end
-    local newWords = ParseWords(box:GetText())
+local function OnSearchChanged(state)
+    if not state.active then return end
+    local newWords = ParseWords(state.row.Search:GetText())
     local key = table.concat(newWords, " ")
-    if key == wordsKey then return end
-    words, wordsKey = newWords, key
-    Update(TYPING_DELAY)
+    if key == state.wordsKey then return end
+    state.words, state.wordsKey = newWords, key
+    Update(state, TYPING_DELAY)
 end
 
 -- "Items" and "Spells": everything, or one of the categories in the submenus.
-local function SetupCategoryMenu(button, info)
-    local function IsSelected(entry) return filter == info.key and category == (entry or nil) end
-    local function Select(entry) SetFilter(info.key, entry or nil) end
+local function SetupCategoryMenu(state, button, info)
+    local function IsSelected(entry) return state.filter == info.key and state.category == (entry or nil) end
+    local function Select(entry) SetFilter(state, info.key, entry or nil) end
     button:SetupMenu(function(_, root)
         root:CreateRadio(info.all, IsSelected, Select, false)
         for _, group in ipairs(IconWords.GetCategories(info.key)) do
@@ -496,19 +537,21 @@ local function SetupCategoryMenu(button, info)
     button:GetFontString():SetPoint("CENTER", -6, 0) -- room for the arrow
 end
 
--- The row under the outfit's name, where Blizzard has "Choose an icon" and its filter menu:
--- the popup is 525 wide, the row 31 high, the grid starts at y = -97.
-local function CreateRow()
-    row = CreateFrame("Frame", nil, popup.BorderBox)
+-- The row just above the grid, where Blizzard has "Choose an icon" and its filter menu. The grid is 494 wide and
+-- the row 31 high. (Bank tabs have more settings above it, so the row hangs on the grid, not on the popup.)
+local function CreateRow(state)
+    local popup = state.popup
+    local row = CreateFrame("Frame", nil, popup.BorderBox)
+    state.row = row
     row:SetAllPoints()
 
     local search = CreateFrame("EditBox", nil, row, "SearchBoxTemplate")
     search:SetSize(156, 20)
-    search:SetPoint("TOPLEFT", 30, -70)
+    search:SetPoint("TOPLEFT", popup.IconSelector, "TOPLEFT", 9, 27)
     search:SetAutoFocus(false)
     search:SetMaxLetters(60)
     if search.Instructions then search.Instructions:SetText("Search icons") end
-    search:HookScript("OnTextChanged", OnSearchChanged)
+    search:HookScript("OnTextChanged", function() OnSearchChanged(state) end)
     -- Escape empties the box first; pressed again it leaves the box. It never closes the popup.
     search:SetScript("OnEscapePressed", function(self)
         if self:GetText() ~= "" then self:SetText("") else self:ClearFocus() end
@@ -517,33 +560,26 @@ local function CreateRow()
     row.Search = search
 
     row.Buttons = {}
-    local previous
     for i, info in ipairs(FILTERS) do
         local button = CreateFrame(info.all and "DropdownButton" or "Button", nil, row)
         button.key, button.label = info.key, info.text
         button:SetSize(info.width, 20)
-        if previous then
-            button:SetPoint("LEFT", previous, "RIGHT", 4, 0)
-        else
-            button:SetPoint("LEFT", search, "RIGHT", 8, 0)
-        end
         button.Background = button:CreateTexture(nil, "BACKGROUND")
         button.Background:SetAllPoints()
         local highlight = button:CreateTexture(nil, "HIGHLIGHT")
         highlight:SetAllPoints()
         highlight:SetColorTexture(1, 1, 1, 0.12)
         button:SetNormalFontObject(GameFontHighlightSmall)
-        button:SetText(info.text)
+        button:SetText(info.text or " ")
         if info.all then
-            SetupCategoryMenu(button, info)
+            SetupCategoryMenu(state, button, info)
         else
             button:SetScript("OnClick", function(self)
                 PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-                SetFilter(self.key)
+                SetFilter(state, self.key)
             end)
         end
         row.Buttons[i] = button
-        previous = button
     end
 
     row.Message = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -556,56 +592,82 @@ end
 ---------------------------------------------------------------------------
 
 -- Blizzard swaps its row for a "drop here" area while the cursor holds an item, spell, ...; so do we.
-local function RefreshRow()
-    if not active then return end
+local function RefreshRow(popup)
+    local state = popups[popup]
+    if not (state and state.active) then return end
     local box = popup.BorderBox
-    row:SetShown(not box.IconDragArea:IsShown())
+    state.row:SetShown(not box.IconDragArea:IsShown())
     box.IconSelectionText:Hide()
     box.IconTypeDropdown:Hide()
 end
 
-local function OnPopupShow()
-    -- With a controller, Blizzard's popup is driven by its own bindings and filter menu: leave it alone.
-    if not ns.db.iconSearch or (InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled()) then
-        return
-    end
-    if not row then CreateRow() end
-    filter, category, words, wordsKey, list = "all", nil, {}, "", nil
-    row.Search:SetText("")
-    ShowMessage(nil)
-    RefreshButtons()
-    active = true
-    RefreshRow()
+-- Blizzard has filled the popup: on opening, but bank tabs also do it for another tab while it stays open.
+local function OnPopupUpdate(popup)
+    local state = popups[popup]
+    if not (state and state.active) then return end
+    state.list = nil
+    RefreshButtons(state) -- (only now it is known which icons the popup has of its own)
+    Update(state)
 end
 
-local function OnPopupHide()
-    if not active then return end
-    active = false
-    StopSearch()
-    list = nil
-    for _, button in ipairs(row.Buttons) do
-        if button.CloseMenu and button:IsMenuOpen() then button:CloseMenu() end
-    end
-    row:Hide()
-end
-
-ns.OnTransmogLoaded(function(frame)
-    local p = frame.OutfitPopup
-    local box, grid = p and p.BorderBox, p and p.IconSelector
-    -- Everything used later; a client without it keeps Blizzard's popup as it is.
-    if not (box and grid and grid.SetSelectionsDataProvider and grid.SetSelectedIndex and grid.GetSelectedIndex
-        and grid.ScrollToSelectedIndex and p.UpdateStateFromCursorType and p.SetIconFromMouse
-        and p.ReevaluateSelectedIcon and p.SetSelectedIconText and p.GetIconByIndex and p.GetNumIcons
+-- Everything used later; a popup without it keeps Blizzard's row.
+local function IsUsable(popup)
+    local box, grid = popup.BorderBox, popup.IconSelector
+    return box and grid and grid.SetSelectionsDataProvider and grid.SetSelectedIndex and grid.GetSelectedIndex
+        and grid.ScrollToSelectedIndex and popup.UpdateStateFromCursorType and popup.SetIconFromMouse
+        and popup.ReevaluateSelectedIcon and popup.SetSelectedIconText and popup.GetIconByIndex and popup.GetNumIcons
         and box.IconDragArea and box.IconSelectionText and box.IconTypeDropdown and box.IconSelectorEditBox
         and box.SelectedIconArea and box.SelectedIconArea.SelectedIconButton
-        and GetMacroIcons and GetMacroItemIcons) then
-        return
+        and GetMacroIcons ~= nil and GetMacroItemIcons ~= nil
+end
+
+local function AddPopup(popup)
+    if not IsUsable(popup) then
+        popups[popup] = false
+        return nil
     end
-    popup = p
-    if grid.RunSetup then hooksecurefunc(grid, "RunSetup", OnButtonSetup) end
-    popup:HookScript("OnShow", OnPopupShow)
-    popup:HookScript("OnHide", OnPopupHide)
+    local state = { popup = popup, active = false, filter = "all", words = {}, wordsKey = "" }
+    popups[popup] = state
+    CreateRow(state)
+    if popup.IconSelector.RunSetup then
+        hooksecurefunc(popup.IconSelector, "RunSetup", function(_, button) OnButtonSetup(state, button) end)
+    end
     hooksecurefunc(popup, "UpdateStateFromCursorType", RefreshRow)
+    if popup.Update then hooksecurefunc(popup, "Update", OnPopupUpdate) end
     -- Dropping an item or spell on the popup picks its icon, by its place in Blizzard's list.
     hooksecurefunc(popup, "SetIconFromMouse", Reselect)
-end)
+    return state
+end
+
+-- A popup opens. This runs at the start of its own OnShow, before Blizzard fills it.
+local function OnPopupShow(popup)
+    -- With a controller, Blizzard's popup is driven by its own bindings and filter menu: leave it alone.
+    if not (ns.db and ns.db.iconSearch) or Compat.IsGamepadUI() then return end
+    if popups[popup] == false or popup:IsForbidden() then return end
+    local state = popups[popup] or AddPopup(popup)
+    if not state then return end
+    state.filter, state.category, state.words, state.wordsKey, state.list = "all", nil, {}, "", nil
+    state.row.Search:SetText("")
+    state.row.Message:SetText("")
+    RefreshButtons(state)
+    state.active = true
+    RefreshRow(popup)
+end
+
+local function OnPopupHide(popup)
+    local state = popups[popup]
+    if not (state and state.active) then return end
+    state.active = false
+    StopSearch(state)
+    state.list = nil
+    for _, button in ipairs(state.row.Buttons) do
+        if button.CloseMenu and button:IsMenuOpen() then button:CloseMenu() end
+    end
+    state.row:Hide()
+end
+
+local Template = IconSelectorPopupFrameTemplateMixin
+if Template and Template.OnShow and Template.OnHide then
+    hooksecurefunc(Template, "OnShow", OnPopupShow)
+    hooksecurefunc(Template, "OnHide", OnPopupHide)
+end

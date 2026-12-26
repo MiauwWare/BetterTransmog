@@ -2,9 +2,65 @@
 
 ## Unreleased
 
+### New
+
+- **A bigger Collections window.** Move it anywhere, and resize the Appearances tab to see many more appearances at once.
+
+  ![A bigger Collections window](https://raw.githubusercontent.com/MiauwWare/BetterTransmog/main/media/whats-new/a-bigger-collections-window.jpg)
+
+  - The grid gets more columns and rows as the window grows. Scroll to turn the pages, click the page number to jump to one, or use the new first and last page buttons.
+  - The size only counts for Appearances. Mounts, pets, toys and the other tabs keep their own size, and the tab buttons stay where they are.
+  - Size and position are remembered. The round arrow in the title bar puts everything back to normal.
+  - During combat the window can't be moved or resized.
+  - You can turn this off with "Enhance the Collections window" in the settings.
+  - Where: drag the title bar to move the Collections window, and its bottom-right corner on the Appearances tab to resize it.
+- **Search by color in your collection.** The color search now also works in the Collections window.
+
+  ![Search by color in your collection](https://raw.githubusercontent.com/MiauwWare/BetterTransmog/main/media/whats-new/search-by-color-in-your-collection.jpg)
+
+  - **Match my outfit** finds what goes with what you are wearing, or with the look in the dressing room if that is open.
+  - A set is also shown when just one of its other versions has the color.
+  - Where: the color button next to the search box on the Appearances tab, for Items and Sets.
+- **Choose which armor types you see.** Only plate? Plate and mail? Plate and cosmetic? Pick any combination.
+
+  ![Choose which armor types you see](https://raw.githubusercontent.com/MiauwWare/BetterTransmog/main/media/whats-new/choose-which-armor-types-you-see.jpg)
+
+  - Works in the Collections window, for every armor slot. "All armor types" shows everything again.
+  - Your choice is remembered for each class.
+  - Where: the "All armor types" menu above the appearances, on the Appearances tab.
+- **A bigger dressing room.** Move the dressing room where you like, and make it as big as you want.
+
+  ![A bigger dressing room](https://raw.githubusercontent.com/MiauwWare/BetterTransmog/main/media/whats-new/a-bigger-dressing-room.jpg)
+
+  - The background is cropped to fit, so it doesn't get stretched.
+  - The normal and the minimized dressing room each remember their own size. The round arrow in the title bar puts everything back to normal.
+  - You can turn this off with "Enhance the dressing room" in the settings.
+  - Where: drag the title bar to move it, and the bottom-right corner to resize it.
+- **Show missing in your collection.** On WoW Forever, the Collections window can now list what you haven't collected yet.
+
+  ![Show missing in your collection](https://raw.githubusercontent.com/MiauwWare/BetterTransmog/main/media/whats-new/show-missing-in-your-collection.jpg)
+
+  - Hover over a missing appearance to see where it comes from.
+  - On Retail the game can already do this: tick "Not Collected" in the same menu.
+  - Where: tick "Show missing" in the Filter menu of the Appearances tab. It is off until you do.
+- **Icon search everywhere.** Search icons by name wherever you pick one, not just for outfits.
+
+  ![Icon search everywhere](https://raw.githubusercontent.com/MiauwWare/BetterTransmog/main/media/whats-new/icon-search-everywhere.jpg)
+
+  - It works for macros, equipment sets, bank tabs and guild bank tabs, and in other addons that use the game's icon window.
+  - The first button shows the icons that belong there: **My spells** for a macro, **Equipped** for an equipment set, **This outfit** for an outfit.
+  - The setting is now called "Icon search".
+  - Where: any window where you choose a name and an icon.
+
 ### Improved
 
 - **A simpler version list.** "All versions" in the What's new window is now one plain list.
+- **Wider outfit preview.** You can now change the width of the preview in the Outfits window.
+  - It also gets wider by itself when you make the window tall, so it no longer turns long and thin.
+  - Your whole character stays in view at any width.
+  - Where: drag the bottom-right corner of the Outfits window while the preview is open.
+- **Whole character in a wide transmog preview.** A very wide character preview no longer makes your character too big to fit.
+- **The outfit preview remembers your zoom.** The Outfits window keeps the last zoom level for each of your characters.
 
 ## v3.4.0 (2026-12-25)
 

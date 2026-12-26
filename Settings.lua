@@ -91,8 +91,8 @@ local function BuildSettings()
 
     Settings.CreateCheckbox(category,
         Proxy("rememberPosition", Settings.VarType.Boolean, "Remember window position"),
-        "Reopen the transmog window where you last moved it. When off, it opens in Blizzard's spot each time "
-        .. "(its size is still remembered).")
+        "Reopen the transmog window, Collections window and dressing room where you last moved them. When off, they open in "
+        .. "Blizzard's spot each time (their size is still remembered).")
 
     local widthSetting = Proxy("previewWidth", Settings.VarType.Number, "Character preview width",
         function() if ns.Layout then ns.Layout.Refresh() end end)
@@ -113,9 +113,9 @@ local function BuildSettings()
         "A button on the character preview that puts a link to the outfit you are looking at into chat.")
 
     Settings.CreateCheckbox(category,
-        Proxy("iconSearch", Settings.VarType.Boolean, "Search outfit icons"),
-        "Adds a search box, quick filters and categories where you pick an outfit's name and icon, and shows an "
-        .. "icon's name when you hover over it. Used the next time you open it.")
+        Proxy("iconSearch", Settings.VarType.Boolean, "Icon search"),
+        "Adds a search box, quick filters and categories wherever you pick an icon: outfits, macros, equipment sets, "
+        .. "bank and guild bank tabs. Hover over an icon to see its name. Used the next time you open one.")
 
     local function UpdateMissing() if ns.Missing then ns.Missing.Update() end end
     Settings.CreateCheckbox(category,
@@ -137,10 +137,36 @@ local function BuildSettings()
     Settings.CreateCheckbox(category,
         Proxy("colorSearch", Settings.VarType.Boolean, "Color search", ns.UpdateColorSearch),
         "A color button next to the filter of the Items and Sets tabs: show only appearances of a color, or ones "
-        .. "that match your outfit. Also adds \"Find similar colors\" to the right-click menu of appearances and sets.")
+        .. "that match your outfit. Also adds \"Find similar colors\" to the right-click menu of appearances and sets.\n\n"
+        .. "Works in the transmog window and in the Collections window.")
 
     Button("Reset window size and position", "Reset", function() ns.ResetWindow() end,
-        "Forget the saved size and position of the transmog window. Also: /btm reset")
+        "Forget the saved size and position of the transmog window, Collections window and dressing room. Also: /btm reset\n\n"
+        .. "The Collections window and the dressing room also have a reset button of their own in the title bar.")
+
+    -- Collections window --------------------------------------------------------
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Collections window"))
+
+    Settings.CreateCheckbox(category,
+        Proxy("enhanceCollections", Settings.VarType.Boolean, "Enhance the Collections window", ns.Collections.Refresh),
+        "Drag the title bar to move the Collections window. On the Appearances tab, drag the bottom-right corner to "
+        .. "resize it: the grid grows with it (more columns and rows). You can also jump to any page, search by color and choose armor types. "
+        .. "The other tabs keep Blizzard's size.\n\nTurn off to keep Blizzard's window.")
+
+    if ns.AppearanceList then -- (elsewhere Blizzard's own filter menu can already show them)
+        Settings.CreateCheckbox(category,
+            Proxy("showMissingCollections", Settings.VarType.Boolean, "Show missing in Collections", ns.CollectionsGrid.Refresh),
+            "Appearances tab: also list the appearances you have not collected, after your own.\n\n"
+            .. "Also in the tab's Filter menu.")
+    end
+
+    -- Dressing room -------------------------------------------------------------
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Dressing room"))
+
+    Settings.CreateCheckbox(category,
+        Proxy("enhanceDressingRoom", Settings.VarType.Boolean, "Enhance the dressing room", ns.DressingRoom.Refresh),
+        "Drag the title bar to move the dressing room, drag the bottom-right corner to resize it. Its normal and its "
+        .. "minimized form each remember their own size.\n\nTurn off to keep Blizzard's window.")
 
     -- Other players -----------------------------------------------------------
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Other players"))

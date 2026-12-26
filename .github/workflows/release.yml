@@ -10,6 +10,9 @@
 #   - Repo secret WAGO_API_TOKEN  = Wago Addons API token (https://addons.wago.io/account/apikeys)
 #   - ## X-Curse-Project-ID and ## X-Wago-ID in BetterTransmog.toc
 # A missing token only skips that site; the others still get the release.
+#
+# vX.Y.Z goes to every player. vX.Y.Z-beta1 goes only to players who chose beta versions (our testers).
+# See RELEASING.md > Beta versions for testers.
 name: Release
 
 on:
@@ -35,10 +38,22 @@ jobs:
         with:
           fetch-depth: 0 # packager needs history/tags for versioning and changelog
 
+      # The packager publishes every tag without "alpha" or "beta" in it to all players, so a typo like
+      # v1.3.0-bata1 or v1.3.0-rc1 would be a stable release. Only accept the two forms we use.
+      - name: Check tag name
+        run: |
+          echo "$GITHUB_REF_NAME" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-beta[0-9]+)?$' || { echo "::error::Tag '$GITHUB_REF_NAME' must look like v1.3.0 (for everyone) or v1.3.0-beta1 (for testers)"; exit 1; }
+
       # CHANGELOG.md is the single source of the in-game What's new window. Fail the release if the
-      # generated ChangelogData.lua is stale or the newest heading is not this tag.
+      # generated ChangelogData.lua is stale or the newest heading is not this tag (a beta may also
+      # have "## Unreleased").
       - name: Check in-game changelog
         run: python3 tools/make_changelog.py --check
+
+      # Only changes the files that get packaged; the repository keeps "## Unreleased".
+      - name: Put the beta version in the changelog
+        if: contains(github.ref_name, '-beta')
+        run: python3 tools/make_changelog.py --stamp-beta "$GITHUB_REF_NAME"
 
       # Every supported client must stay on the Interface line, or that client silently loses the
       # release (and players there get "out of date"). See RELEASING.md > Supported clients.

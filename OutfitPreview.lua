@@ -18,8 +18,11 @@ local Compat = ns.Compat
 local Preview = {}
 ns.OutfitPreview = Preview
 
-Preview.WIDTH = 330           -- added to the Outfits window while open
+Preview.WIDTH = 330           -- added to the Outfits window while open: default and minimum
 Preview.MIN_HEIGHT = 440      -- the window's minimum height while open
+-- The width follows the window's height within these limits, so the preview never gets long and thin or
+-- wider than it is tall.
+Preview.MIN_RATIO, Preview.MAX_RATIO = 0.5, 0.9
 local EQUIPPED = 0            -- "show equipped gear" (same id PickupOutfit uses for it)
 Preview.EQUIPPED = EQUIPPED
 
@@ -130,6 +133,30 @@ local function LoadCharacter()
     local nativeForm = PlayerUtil and PlayerUtil.ShouldUseNativeFormInModelScene
         and PlayerUtil.ShouldUseNativeFormInModelScene() or nil
     actor:SetModelByUnit("player", false, true, false, nativeForm)
+end
+
+-- The zoom is remembered per character (races differ in size), as the camera's distance: its percentage
+-- depends on the zoom range, which "Extended zoom" changes. Read when the preview hides or you log out,
+-- so every way of zooming counts (wheel, buttons, gamepad, reset).
+local function ZoomCamera()
+    local camera = scene and scene.GetActiveCamera and scene:GetActiveCamera()
+    return camera and camera.GetZoomDistance and camera.SetZoomDistance and camera or nil
+end
+
+local function SaveZoom()
+    local camera, guid = ZoomCamera(), UnitGUID("player")
+    local distance = camera and camera:GetZoomDistance()
+    if guid and type(distance) == "number" then ns.db.outfitPreviewZoom[guid] = distance end
+end
+
+-- After the scene's camera is set up (which starts at Blizzard's distance). The camera keeps it within
+-- its zoom range.
+local function RestoreZoom()
+    local camera, guid = ZoomCamera(), UnitGUID("player")
+    local distance = guid and ns.db.outfitPreviewZoom[guid]
+    if not (camera and type(distance) == "number") then return end
+    camera:SetZoomDistance(distance)
+    if camera.SnapToTargetInterpolationZoom then camera:SnapToTargetInterpolationZoom() end -- no zoom animation
 end
 
 -- The look still waiting for item data (see Dress), re-applied on TRANSMOG_COLLECTION_ITEM_UPDATE.
@@ -282,6 +309,10 @@ local VIEWED_EVENTS = {
 }
 
 local function OnEvent(_, event, arg)
+    if event == "PLAYER_LOGOUT" then -- also /reload: OnHide doesn't run then
+        SaveZoom()
+        return
+    end
     if event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
         -- The transmog window closed: it no longer owns the viewed outfit. Look once it is hidden.
         local types = Enum.PlayerInteractionType
@@ -343,6 +374,12 @@ local function CreateArea()
     scene = ok and s or nil
     if scene then
         scene:SetAllPoints()
+        if scene.GetCameraFieldOfView and scene.SetCameraFieldOfView then
+            local fov = scene:GetCameraFieldOfView()
+            local function FitCamera() ns.Layout.FitCamera(scene, fov, ns.Layout.PREVIEW_ASPECT) end
+            scene:HookScript("OnSizeChanged", FitCamera)
+            FitCamera()
+        end
         if ns.HookExtendedZoom then ns.HookExtendedZoom(scene) end -- also after its reset button
         local okControls, controls = pcall(CreateFrame, "Frame", nil, scene, "ModelSceneControlFrameTemplate")
         if okControls and controls and controls.SetModelScene then
@@ -395,14 +432,17 @@ local function CreateArea()
         a:RegisterUnitEvent("UNIT_MODEL_CHANGED", "player")
         a:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
         a:RegisterEvent("TRANSMOG_COLLECTION_ITEM_UPDATE")
+        a:RegisterEvent("PLAYER_LOGOUT")
         for event in pairs(VIEWED_EVENTS) do pcall(a.RegisterEvent, a, event) end
         scene:TransitionToModelSceneID(MODEL_SCENE_ID, CAMERA_TRANSITION_TYPE_IMMEDIATE,
             CAMERA_MODIFICATION_TYPE_DISCARD, true)
+        RestoreZoom()
         LoadCharacter()
         Reread() -- the outfit may have changed while the window was closed
     end)
     area:SetScript("OnHide", function(a)
         a:UnregisterAllEvents()
+        SaveZoom()
         pendingLook, dressedLook = nil, nil -- OnShow reads and dresses again
     end)
 end
@@ -416,6 +456,12 @@ end
 -- preview opens/closes.
 function Preview.Attach(window, changed)
     owner, onChanged = window, changed
+end
+
+-- The preview's width in a window this tall: the wanted one (nil = default), kept within the limits.
+function Preview.FitWidth(wanted, height)
+    local min = math.max(Preview.WIDTH, height * Preview.MIN_RATIO)
+    return math.floor(ns.Clamp(wanted or Preview.WIDTH, min, math.max(min, height * Preview.MAX_RATIO)) + 0.5)
 end
 
 function Preview.IsOpen()

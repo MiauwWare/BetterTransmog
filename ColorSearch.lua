@@ -1,16 +1,18 @@
 -- BetterTransmog: ColorSearch
--- Search appearances by color in the transmog window's Items and Sets tabs. Four ways to pick the color:
+-- Search appearances by color in the transmog window's Items and Sets tabs, and in the Collections window's
+-- Appearances tab (Items and Sets). Four ways to pick the color:
 --   * swatches, * "Match my outfit" (the previewed outfit's other slots), * an exact color
 --     (Blizzard's color picker), * right-click an appearance or set > "Find similar colors".
--- One choice for both tabs; it stays while you switch slots and tabs and ends when the window closes.
--- ColorData.lua holds the colors and the maths, Grid.lua filters Blizzard's lists.
+-- One choice for all of them; it stays while you switch slots and tabs and ends when the window closes.
+-- ColorData.lua holds the colors and the maths. Grid.lua filters the transmog window's lists; the Collections
+-- window's items are filtered by CollectionsGrid.lua and its list of sets here.
 --
 -- PERFORMANCE: the color data loads on the first search. With no color chosen nothing is filtered, no
 -- event is registered and nothing is remembered. Outcomes are cached per choice.
 -- BETTER WARDROBE: its own color filters in this window are hidden while this one is on, and its Sets and
 -- Extra Sets tabs get our button instead.
--- TAINT: post-hooks and Menu.ModifyMenu only, no fields written on Blizzard frames; the one Blizzard region changed is the search box
--- (moved over to make room for the button), with SetPoint.
+-- TAINT: post-hooks and Menu.ModifyMenu only, no fields written on Blizzard frames; the one Blizzard region changed
+-- is the search box (moved over to make room for the button), with SetPoint and SetWidth.
 
 local _, ns = ...
 
@@ -27,8 +29,14 @@ local SIMILAR_SHARE = 0.65 -- similar: how much of both appearances' colors must
 local OUTFIT_SHARE = 0.7   -- match my outfit: how much of an appearance must be in the outfit's colors
 local OUTFIT_COLORS, SET_COLORS = 8, 6
 
+-- The kinds of lists: "items" and "sets" in the transmog window (plus Better Wardrobe's), "journalItems" and
+-- "journalSets" in the Collections window.
+local LISTS_ITEMS = { items = true, journalItems = true }
+
 local frame                -- TransmogFrame
 local tabs = {}            -- { kind, tab, button, message, roomy = no need to move the search box }
+local journal              -- the Collections window's part: { window, wardrobe, items, sets, button }
+local itemFrames = {}      -- [Blizzard's items frame] = true: whose cards get "Find similar colors"
 local palettePopup
 local query                -- the active choice, or nil: { type, key / palette, name }
 local verdicts = {}        -- { items = { [visualID] = bool }, sets = { [setID] = bool }, ... } for the active choice
@@ -72,16 +80,43 @@ end
 
 -- The inventory slot whose appearances the Items tab lists (nil on the Sets tab: every slot counts).
 local function PickedSlot(kind, tab)
-    if kind ~= "items" then return nil end
+    if not LISTS_ITEMS[kind] then return nil end
     local location = tab.GetTransmogLocation and tab:GetTransmogLocation()
     return location and location:GetSlotID() or nil
 end
 
--- What the character in the preview wears, per inventory slot. Returns the list and a text that
--- changes with it, leaving out one slot.
-local function ReadOutfit(skipSlot)
-    local preview = frame.CharacterPreview
-    local infos = preview and preview.GetItemTransmogInfoList and preview:GetItemTransmogInfoList()
+-- What you wear, as Blizzard's list of appearances per inventory slot: the look in the dressing room if that is
+-- open, else what others see on you now.
+local WORN_SLOTS = { "HEADSLOT", "SHOULDERSLOT", "BACKSLOT", "CHESTSLOT", "SHIRTSLOT", "TABARDSLOT", "WRISTSLOT",
+    "HANDSSLOT", "WAISTSLOT", "LEGSSLOT", "FEETSLOT", "MAINHANDSLOT", "SECONDARYHANDSLOT" }
+
+local function ReadWorn()
+    if DressUpFrame and DressUpFrame:IsShown() and DressUpFrame.ModelScene then
+        local actor = DressUpFrame.ModelScene:GetPlayerActor()
+        local infos = actor and actor.GetItemTransmogInfoList and actor:GetItemTransmogInfoList()
+        if infos then return infos end
+    end
+    local infos = {}
+    for _, name in ipairs(WORN_SLOTS) do
+        local location = TransmogUtil.GetTransmogLocation(name, Enum.TransmogType.Appearance, false)
+        local slot = location and location:GetSlotID()
+        if slot and GetInventoryItemID("player", slot) then
+            infos[slot] = { appearanceID = TransmogUtil.GetInfoForEquippedSlot(location).appliedSourceID }
+        end
+    end
+    return infos
+end
+
+-- The outfit to match, per inventory slot: the character in the transmog window's preview, or in the
+-- Collections window what you wear. Returns the list and a text that changes with it, leaving out one slot.
+local function ReadOutfit(kind, skipSlot)
+    local infos
+    if kind == "journalItems" or kind == "journalSets" then
+        infos = ReadWorn()
+    else
+        local preview = frame.CharacterPreview
+        infos = preview and preview.GetItemTransmogInfoList and preview:GetItemTransmogInfoList()
+    end
     local sources, key = {}, tostring(skipSlot)
     if infos then
         for slot, info in pairs(infos) do
@@ -98,7 +133,7 @@ local function ReadOutfit(skipSlot)
 end
 
 local function ReadOutfitPalette(kind, skipSlot)
-    local sources, key = ReadOutfit(skipSlot)
+    local sources, key = ReadOutfit(kind, skipSlot)
     local list = {}
     for i = 1, #sources do
         local hidden = C_TransmogCollection.IsAppearanceHiddenVisual
@@ -123,39 +158,70 @@ local function Matches(palette, kind)
     return wanted and ColorData.Covered(palette, wanted, Radius() * 0.65) >= OUTFIT_SHARE or false
 end
 
--- Grid.lua filter: keep this element? Appearances without color data are left out.
-local function Filter(element, kind, tab)
-    -- A tab in the background is filtered when it is shown: Blizzard refills its list then.
-    if not query or not tab:IsVisible() then return true end
-    local id, info
-    if kind == "items" then
-        info = element.appearanceInfo
-        -- The "hide this slot" card stays; weapon enchants have no colors of their own.
-        if not info or info.isHideVisual then return true end
-        local location = tab.GetTransmogLocation and tab:GetTransmogLocation()
-        if location and location:IsIllusion() then return true end
-        id = info.visualID
-    else
-        id = element.set and element.set.setID
-        if not id then return true end
-    end
+-- What is known so far for the current choice: { [visual or set ID] = wanted? }
+local function Verdicts(kind, tab)
     if query.type == "outfit" then
         local slot = PickedSlot(kind, tab)
         if not outfits[kind] or outfits[kind].slot ~= slot then ReadOutfitPalette(kind, slot) end
     end
-    local known = verdicts[kind]
-    if not known then
-        known = {}
-        verdicts[kind] = known
+    if not verdicts[kind] then verdicts[kind] = {} end
+    return verdicts[kind]
+end
+
+local function KeepsItem(kind, tab, visualID)
+    local known = Verdicts(kind, tab)
+    if known[visualID] == nil then
+        local palette = ColorData.Get(visualID)
+        known[visualID] = palette ~= nil and Matches(palette, kind)
     end
-    local keep = known[id]
-    if keep == nil then
-        local palette
-        if kind == "items" then palette = ColorData.Get(id) else palette = SetPalette(kind, id, element.sourceData) end
-        keep = palette ~= nil and Matches(palette, kind)
-        known[id] = keep
+    return known[visualID]
+end
+
+-- Grid.lua filter: keep this element? Appearances without color data are left out.
+local function Filter(element, kind, tab)
+    -- A tab in the background is filtered when it is shown: Blizzard refills its list then.
+    if not query or not tab:IsVisible() then return true end
+    if kind == "items" then
+        local info = element.appearanceInfo
+        -- The "hide this slot" card stays; weapon enchants have no colors of their own.
+        if not info or info.isHideVisual then return true end
+        local location = tab.GetTransmogLocation and tab:GetTransmogLocation()
+        if location and location:IsIllusion() then return true end
+        return KeepsItem(kind, tab, info.visualID)
     end
-    return keep
+    local setID = element.set and element.set.setID
+    if not setID then return true end
+    local known = Verdicts(kind, tab)
+    if known[setID] == nil then
+        local palette = SetPalette(kind, setID, element.sourceData)
+        known[setID] = palette ~= nil and Matches(palette, kind)
+    end
+    return known[setID]
+end
+
+-- CollectionsGrid.lua's filter.
+function ColorSearch.KeepsJournalItem(visualID)
+    if not (query and journal) then return true end
+    return KeepsItem("journalItems", journal.items, visualID)
+end
+
+-- The Collections window lists a set once, for all its versions (often recolors): one that matches is enough.
+local function KeepsJournalSet(setID)
+    local kind = "journalSets"
+    local known = Verdicts(kind, journal.sets)
+    if known[setID] == nil then
+        local palette = SetPalette(kind, setID)
+        local keep = palette ~= nil and Matches(palette, kind)
+        for _, version in ipairs(not keep and C_TransmogSets.GetVariantSets(setID) or {}) do
+            palette = SetPalette(kind, version.setID)
+            if palette and Matches(palette, kind) then
+                keep = true
+                break
+            end
+        end
+        known[setID] = keep
+    end
+    return known[setID]
 end
 
 ---------------------------------------------------------------------------
@@ -252,9 +318,39 @@ local function UpdateBetterWardrobe(usable)
     if filtering and addon.ResetVendorSetsColorFilter then addon:ResetVendorSetsColorFilter() end
 end
 
+local function UpdateButton(button, kind)
+    Paint(button, QueryColors(kind))
+    Bordered(button, query and 1 or 0.45, query and 0.82 or 0.42, query and 0 or 0.36)
+    button.Clear:SetShown(query ~= nil)
+end
+
+local function JournalKind()
+    return journal.sets:IsShown() and "journalSets" or "journalItems"
+end
+
+-- The Collections window has one search box and one button for both of its lists. In Items there is room for the
+-- button left of the box; in Sets the box gives up some of its width.
+local SETS_BOX_X, SETS_BOX_Y, SETS_BOX_WIDTH = 19, -69, 145 -- Blizzard's
+local function UpdateJournalButton(usable)
+    local box = journal.wardrobe.SearchBox
+    local inSets = journal.sets:IsShown()
+    usable = usable and ns.CollectionsGrid.IsActive()
+    if inSets and not InGamepadMode() then
+        local shift = usable and SEARCH_SHIFT or 0
+        box:ClearAllPoints()
+        box:SetPoint("TOPLEFT", SETS_BOX_X + shift, SETS_BOX_Y)
+        box:SetWidth(SETS_BOX_WIDTH - shift)
+    end
+    -- (Blizzard turns the search off for weapon enchants, which have no colors.)
+    journal.button:SetShown(usable and box:IsShown() and (inSets or box:IsEnabled()))
+    UpdateButton(journal.button, JournalKind())
+end
+
 -- Shown with the tab's search box: Blizzard hides that for weapon enchants and when you have no sets.
 local function UpdateButtons()
     local usable = ns.db.colorSearch and not InGamepadMode() or false -- (the gamepad layout has no room for it)
+    if journal then UpdateJournalButton(usable) end
+    if not frame then return end
     UpdateBetterWardrobe(usable)
     for _, entry in ipairs(tabs) do
         local button, tab = entry.button, entry.tab
@@ -266,11 +362,14 @@ local function UpdateButtons()
                 tab.SearchBox:SetPoint("TOPRIGHT", tab.FilterButton, "TOPLEFT",
                     -SEARCH_GAP - (usable and SEARCH_SHIFT or 0), 1)
             end
-            Paint(button, QueryColors(entry.kind))
-            Bordered(button, query and 1 or 0.45, query and 0.82 or 0.42, query and 0 or 0.36)
-            button.Clear:SetShown(query ~= nil)
+            UpdateButton(button, entry.kind)
         end
     end
+end
+
+-- CollectionsGrid.lua has drawn a page: the slot may have changed, and with it the colors to match.
+function ColorSearch.OnJournalRedrawn()
+    if journal then UpdateJournalButton(ns.db.colorSearch and not InGamepadMode()) end
 end
 
 ---------------------------------------------------------------------------
@@ -280,15 +379,24 @@ end
 local EMPTY = {
     items = "No appearances you can use here have this color.",
     sets = "No sets you can use have this color.",
+    journalItems = "No appearances listed here have this color.",
 }
 
 local function MessageText(kind)
     if query.type == "outfit" and not (outfits[kind] and outfits[kind].palette) then
+        if kind == "journalItems" or kind == "journalSets" then
+            return "What you are wearing has no colors to match."
+        end
         return "The outfit in the preview has no colors to match yet. Pick something for another slot first."
     end
     local text = EMPTY[kind] or "No sets listed here have this color."
     if query.type ~= "swatch" then text = text .. "\nA lower match closeness shows more (click the color button)." end
     return text
+end
+
+-- For a list of the Collections window that came out empty; nil when no color is chosen.
+function ColorSearch.GetEmptyText(kind)
+    return query and MessageText(kind) or nil
 end
 
 local function HasResults(provider)
@@ -329,6 +437,45 @@ local function QueueUpdate()
 end
 
 ---------------------------------------------------------------------------
+-- The Collections window's list of sets
+---------------------------------------------------------------------------
+
+-- Blizzard has just filled it with all sets.
+local function FilterJournalSets(container)
+    local scrollBox = container.ScrollBox
+    local filtering = query ~= nil and ns.CollectionsGrid.IsActive()
+    local provider = filtering and scrollBox:GetDataProvider()
+    local count = 0
+    if provider then
+        local kept = {}
+        for _, set in provider:Enumerate() do
+            if KeepsJournalSet(set.setID) then kept[#kept + 1] = set end
+        end
+        count = #kept
+        scrollBox:SetDataProvider(CreateDataProvider(kept), ScrollBoxConstants.RetainScrollPosition)
+        container:UpdateListSelection()
+    end
+    if filtering and count == 0 and not journal.message then
+        journal.message = container:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        journal.message:SetPoint("TOP", container, "TOP", 0, -40)
+        journal.message:SetWidth(210)
+    end
+    if journal.message then
+        journal.message:SetText(filtering and count == 0 and MessageText("journalSets") or "")
+    end
+end
+
+local function RefreshJournal()
+    if not journal then return end
+    ns.CollectionsGrid.Refresh()
+    if journal.sets:IsVisible() then journal.sets.ListContainer:UpdateDataProvider() end
+end
+
+local function AnyWindowShown()
+    return frame ~= nil and frame:IsShown() or journal ~= nil and journal.window:IsShown() or false
+end
+
+---------------------------------------------------------------------------
 -- Choosing
 ---------------------------------------------------------------------------
 
@@ -337,20 +484,32 @@ end
 -- slot is left out. The Sets tab keeps the colors it started with while it is open, else trying on a
 -- set would reshuffle the list under the mouse.
 local outfitQueued = false
+
+-- Returns true if the outfit to match changed for this list.
+local function CheckOutfitFor(kind, tab)
+    local known = outfits[kind]
+    if not known then return false end
+    if not tab:IsVisible() then
+        outfits[kind], verdicts[kind] = nil, nil -- read again when the tab opens
+    elseif LISTS_ITEMS[kind] then
+        local _, key = ReadOutfit(kind, known.slot)
+        if key ~= known.key then
+            ReadOutfitPalette(kind, known.slot)
+            return true
+        end
+    end
+    return false
+end
+
 local function CheckOutfit()
     outfitQueued = false
     if not (query and query.type == "outfit") then return end
     for _, entry in ipairs(tabs) do
-        local kind, known = entry.kind, outfits[entry.kind]
-        if known and not entry.tab:IsVisible() then
-            outfits[kind], verdicts[kind] = nil, nil -- read again when the tab opens
-        elseif known and kind == "items" then
-            local _, key = ReadOutfit(known.slot)
-            if key ~= known.key then
-                ReadOutfitPalette(kind, known.slot)
-                ns.Grid.Refresh()
-            end
-        end
+        if CheckOutfitFor(entry.kind, entry.tab) then ns.Grid.Refresh() end
+    end
+    if journal then
+        CheckOutfitFor("journalSets", journal.sets)
+        if CheckOutfitFor("journalItems", journal.items) then ns.CollectionsGrid.Refresh() end
     end
 end
 
@@ -360,7 +519,8 @@ watcher:SetScript("OnEvent", function()
     outfitQueued = true
     C_Timer.After(0, CheckOutfit)
 end)
-local OUTFIT_EVENTS = { "VIEWED_TRANSMOG_OUTFIT_CHANGED", "VIEWED_TRANSMOG_OUTFIT_SLOT_REFRESH", "PLAYER_EQUIPMENT_CHANGED" }
+local OUTFIT_EVENTS = { "VIEWED_TRANSMOG_OUTFIT_CHANGED", "VIEWED_TRANSMOG_OUTFIT_SLOT_REFRESH", "PLAYER_EQUIPMENT_CHANGED",
+    "TRANSMOG_DISPLAYED_OUTFIT_CHANGED" }
 
 local UpdatePopup
 
@@ -380,14 +540,19 @@ local function SetQuery(new)
         for _, event in ipairs(OUTFIT_EVENTS) do pcall(watcher.RegisterEvent, watcher, event) end
     end
     if new and ns.Grid.IsActive(KEY) then ns.Grid.Refresh() else ns.Grid.SetActive(KEY, new ~= nil) end
+    RefreshJournal()
     UpdateButtons()
     UpdateMessages()
     if UpdatePopup then UpdatePopup() end
 end
 
+-- Returns true if there was a color to clear.
 local function Clear()
-    if query then SetQuery(nil) end
+    if not query then return false end
+    SetQuery(nil)
+    return true
 end
+ColorSearch.Clear = Clear
 
 local function SearchSwatch(swatch)
     SetQuery({ type = "swatch", key = swatch.key, share = swatch.share, name = swatch.name,
@@ -434,7 +599,7 @@ local function OpenColorPicker()
         queued = true
         C_Timer.After(0.1, function()
             queued = false
-            if not closed and frame:IsShown() then SearchShade(ColorPickerFrame:GetColorRGB()) end
+            if not closed and AnyWindowShown() then SearchShade(ColorPickerFrame:GetColorRGB()) end
         end)
     end
     ColorPickerFrame:SetupColorPickerAndShow({
@@ -443,7 +608,7 @@ local function OpenColorPicker()
         swatchFunc = Changed,
         cancelFunc = function()
             closed = true
-            if frame:IsShown() and query ~= before then SetQuery(before) end
+            if AnyWindowShown() and query ~= before then SetQuery(before) end
         end,
     })
     ready = true
@@ -464,7 +629,7 @@ local function PopupButton(parent, text, onClick, tooltip)
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(text)
-        GameTooltip:AddLine(tooltip, 1, 1, 1, true)
+        GameTooltip:AddLine(type(tooltip) == "function" and tooltip() or tooltip, 1, 1, 1, true)
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", GameTooltip_Hide)
@@ -479,14 +644,14 @@ local function OnCloseness(value)
     if query and query.type ~= "swatch" then
         wipe(verdicts)
         ns.Grid.Refresh()
+        RefreshJournal()
     end
 end
 
-local function CreatePopup()
-    local popup = CreateFrame("Frame", nil, frame, BackdropTemplateMixin and "BackdropTemplate" or nil)
+local function CreatePopup(window)
+    local popup = CreateFrame("Frame", nil, window, BackdropTemplateMixin and "BackdropTemplate" or nil)
     palettePopup = popup
     popup:Hide()
-    popup:SetFrameStrata("DIALOG")
     popup:SetClampedToScreen(true)
     popup:EnableMouse(true)
     if popup.SetBackdrop then
@@ -529,8 +694,12 @@ local function CreatePopup()
         region:SetPoint("TOPLEFT", PAD + (x or 0), y)
         y = y - height
     end
-    Add(PopupButton(popup, "Match my outfit", SearchOutfit,
-        "Show what goes with the colors of the outfit in the character preview. In the Items tab the slot you are picking for is left out."), 26)
+    Add(PopupButton(popup, "Match my outfit", SearchOutfit, function()
+        if journal and popup.owner == journal.button then
+            return "Show what goes with the colors you are wearing, or with the look in the dressing room if that is open. In the Items tab the slot you are looking at is left out."
+        end
+        return "Show what goes with the colors of the outfit in the character preview. In the Items tab the slot you are picking for is left out."
+    end), 26)
     if ColorPickerFrame and ColorPickerFrame.SetupColorPickerAndShow then
         Add(PopupButton(popup, "Exact color...", OpenColorPicker, "Pick any shade with the color wheel."), 30)
     end
@@ -590,13 +759,15 @@ function UpdatePopup()
     palettePopup.ClearButton:SetEnabled(query ~= nil)
 end
 
-local function TogglePopup(button)
+local function TogglePopup(button, window)
     if palettePopup and palettePopup:IsShown() and palettePopup.owner == button then
         palettePopup:Hide()
         return
     end
-    if not palettePopup then CreatePopup() end
+    if not palettePopup then CreatePopup(window) end
     palettePopup.owner = button
+    palettePopup:SetParent(window)
+    palettePopup:SetFrameStrata("DIALOG")
     palettePopup:ClearAllPoints()
     palettePopup:SetPoint("TOPRIGHT", button, "BOTTOMRIGHT", 0, -4)
     UpdatePopup()
@@ -607,12 +778,9 @@ end
 -- Setup
 ---------------------------------------------------------------------------
 
-local function CreateButton(entry)
-    local tab = entry.tab
-    local button = CreateFrame("Button", nil, tab)
-    entry.button = button
+local function CreateColorButton(parent, window)
+    local button = CreateFrame("Button", nil, parent)
     button:SetSize(BUTTON_SIZE, BUTTON_SIZE)
-    button:SetPoint("RIGHT", tab.FilterButton, "LEFT", -GAP, 0)
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 
     -- The small x Blizzard's Filter button also gets while a filter is on.
@@ -626,7 +794,7 @@ local function CreateButton(entry)
 
     button:SetScript("OnClick", function(self, mouseButton)
         GameTooltip_Hide()
-        if mouseButton == "RightButton" then Clear() else TogglePopup(self) end
+        if mouseButton == "RightButton" then Clear() else TogglePopup(self, window) end
     end)
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -638,25 +806,44 @@ local function CreateButton(entry)
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", GameTooltip_Hide)
+    return button
+end
+
+local function CreateButton(entry)
+    local tab = entry.tab
+    entry.button = CreateColorButton(tab, frame)
+    entry.button:SetPoint("RIGHT", tab.FilterButton, "LEFT", -GAP, 0)
     tab.SearchBox:HookScript("OnShow", UpdateButtons)
     tab.SearchBox:HookScript("OnHide", UpdateButtons)
 end
 
--- "Find similar colors" in Blizzard's own right-click menus. The items menu is shared with the
--- Collections window, so only add it to cards of the transmog window.
-local function AddMenuEntries(itemsTab)
+function ColorSearch.AddSimilarEntry(root, visualID)
+    root:CreateButton("Find similar colors", function()
+        SearchSimilar(function() return ColorData.Get(visualID) end)
+    end)
+end
+
+-- "Find similar colors" in Blizzard's own right-click menus. The items menu is shared by the transmog and the
+-- Collections window (and other addons), so only add it to cards of the lists we filter.
+local function AddItemMenuEntry(itemsFrame)
     if not (Menu and Menu.ModifyMenu) then return end
+    local first = next(itemFrames) == nil
+    itemFrames[itemsFrame] = true
+    if not first then return end
     Menu.ModifyMenu("MENU_WARDROBE_ITEMS_MODEL_FILTER", function(owner, root)
         if not ns.db.colorSearch or InGamepadMode() then return end
-        if not (owner and owner.GetCollectionFrame and owner:GetCollectionFrame() == itemsTab) then return end
+        local collection = owner and owner.GetCollectionFrame and owner:GetCollectionFrame()
+        if not (collection and itemFrames[collection]) then return end
+        if journal and collection == journal.items and not ns.CollectionsGrid.IsActive() then return end
         local info = owner:GetAppearanceInfo()
-        local visualID = info and info.visualID
-        if not visualID then return end
+        if not (info and info.visualID) then return end
         root:QueueSpacer()
-        root:CreateButton("Find similar colors", function()
-            SearchSimilar(function() return ColorData.Get(visualID) end)
-        end)
+        ColorSearch.AddSimilarEntry(root, info.visualID)
     end)
+end
+
+local function AddSetMenuEntries()
+    if not (Menu and Menu.ModifyMenu) then return end
     local function AddToSetMenu(owner, root)
         local element = owner and owner.elementData
         if not ns.db.colorSearch or InGamepadMode() or not (element and element.set) then return end
@@ -670,6 +857,20 @@ local function AddMenuEntries(itemsTab)
     end
     Menu.ModifyMenu("MENU_TRANSMOG_SETS_MODEL_FILTER", AddToSetMenu)
     Menu.ModifyMenu("BW_MENU_TRANSMOG_SETS_MODEL_FILTER", AddToSetMenu) -- Better Wardrobe's set cards
+end
+
+-- The Collections window's list: the version you are looking at if it is the selected set, else its first one.
+local function AddJournalSetMenuEntry()
+    if not (Menu and Menu.ModifyMenu) then return end
+    Menu.ModifyMenu("MENU_WARDROBE_SETS_SET", function(owner, root)
+        local setID = owner and owner.setID
+        if not ns.db.colorSearch or not setID or not ns.CollectionsGrid.IsActive() then return end
+        local selected = journal.sets:GetSelectedSetID()
+        if selected and C_TransmogSets.GetBaseSetID(selected) == setID then setID = selected end
+        root:CreateButton("Find similar colors", function()
+            SearchSimilar(function() return SetPalette("journalSets", setID) end)
+        end)
+    end)
 end
 
 local function AddTab(kind, tab, roomy)
@@ -693,15 +894,27 @@ local function AddBetterWardrobeTabs()
     if AddTab("bwExtraSets", tc.BW_ExtraSetsFrame, true) then ns.Grid.Watch("bwExtraSets", tc.BW_ExtraSetsFrame) end
 end
 
--- The "Color search" setting changed.
+-- The "Color search" setting changed, or the Collections window's grid went on or off.
 function ns.UpdateColorSearch()
-    if #tabs == 0 then return end
+    if #tabs == 0 and not journal then return end
     if not ns.db.colorSearch then
         if palettePopup then palettePopup:Hide() end
         Clear()
     end
+    if query then RefreshJournal() end
     UpdateButtons()
 end
+
+-- A new visit starts without a color.
+local function OnWindowHidden(button)
+    if palettePopup and (palettePopup.owner == button or not AnyWindowShown()) then palettePopup:Hide() end
+    if AnyWindowShown() then return end
+    Clear()
+    wipe(setPalettes)
+    ColorData.Release()
+end
+
+ns.Grid.Register(KEY, { filter = Filter })
 
 ns.OnTransmogLoaded(function(f)
     local tc = f.WardrobeCollection and f.WardrobeCollection.TabContent
@@ -710,18 +923,32 @@ ns.OnTransmogLoaded(function(f)
     AddTab("items", tc.ItemsFrame)
     AddTab("sets", tc.SetsFrame)
     if #tabs == 0 then return end
-    ns.Grid.Register(KEY, { filter = Filter })
-    AddMenuEntries(tc.ItemsFrame)
-    -- A new visit starts without a color.
-    f:HookScript("OnHide", function()
-        if palettePopup then palettePopup:Hide() end
-        Clear()
-        wipe(setPalettes)
-        ColorData.Release()
-    end)
+    AddItemMenuEntry(tc.ItemsFrame)
+    AddSetMenuEntries()
+    f:HookScript("OnHide", function() OnWindowHidden() end)
     f:HookScript("OnShow", function()
         AddBetterWardrobeTabs()
         UpdateButtons()
     end)
+    UpdateButtons()
+end)
+
+ns.OnAddOnLoaded(ns.Compat.COLLECTIONS_ADDON, function()
+    local wardrobe = WardrobeCollectionFrame
+    local items, sets = wardrobe and wardrobe.ItemsCollectionFrame, wardrobe and wardrobe.SetsCollectionFrame
+    if not (CollectionsJournal and items and sets and sets.ListContainer and sets.ListContainer.UpdateDataProvider
+        and sets.ListContainer.UpdateListSelection and wardrobe.SearchBox and wardrobe.SetTab
+        and C_TransmogCollection and C_TransmogCollection.GetSourceInfo) then
+        return
+    end
+    journal = { window = CollectionsJournal, wardrobe = wardrobe, items = items, sets = sets }
+    journal.button = CreateColorButton(wardrobe, CollectionsJournal)
+    journal.button:SetPoint("RIGHT", wardrobe.SearchBox, "LEFT", -GAP, 0)
+    journal.button:SetFrameLevel(wardrobe.SearchBox:GetFrameLevel() + 2)
+    AddItemMenuEntry(items)
+    AddJournalSetMenuEntry()
+    hooksecurefunc(sets.ListContainer, "UpdateDataProvider", FilterJournalSets)
+    hooksecurefunc(wardrobe, "SetTab", UpdateButtons) -- (it places the search box)
+    CollectionsJournal:HookScript("OnHide", function() OnWindowHidden(journal.button) end)
     UpdateButtons()
 end)

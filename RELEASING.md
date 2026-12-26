@@ -13,7 +13,7 @@ CurseForge and Wago for **WoW Forever and Retail** (one file, tagged with every 
 - CurseForge project id: `1419088` (in `BetterTransmog.toc` as `## X-Curse-Project-ID`)
 - Wago project id: `O67DDgK3` (in `BetterTransmog.toc` as `## X-Wago-ID`)
 
-> **AI assistants:** pushing a tag publishes to every player. Never create or push a release tag, and never
+> **AI assistants:** pushing a tag publishes to every player (a beta tag: to every tester). Never create or push a release tag, and never
 > push to `main`, without the user's explicit go-ahead for that specific version. Prepare everything (steps
 > 1–4), show the user what will be released, and ask before step 5.
 
@@ -49,8 +49,8 @@ Tags look like `vMAJOR.MINOR.PATCH`, e.g. `v3.0.0`. The tag becomes the version 
 Never reuse a version that was already published. Existing tags: `git tag` (v2 tags were written
 `V2.0.x` with a capital V; from v3 on, tags are lowercase `vX.Y.Z`, which is what the workflow listens to).
 
-**Test builds:** a tag containing `beta` (e.g. `v3.0.0-beta1`) is uploaded to CurseForge as a *beta*
-file. Tags containing `-alpha` are **not** published (the workflow skips them).
+**Beta versions** (`v3.5.0-beta1`) only go to testers: see [Beta versions for testers](#beta-versions-for-testers).
+Any other tag name fails the release, and tags containing `-alpha` are skipped.
 
 ## 2. Get the code onto `main`
 
@@ -87,7 +87,7 @@ zip (`mklink /J AddOns\BetterTransmog_Icons AddOns\BetterTransmog\BetterTransmog
 - [ ] Open the Character window (or another panel) while the transmog window is open: the transmog
       window stays where you put it.
 - [ ] Dragging the preview's right edge (and the settings slider) changes the preview width live; it
-      stops where the wardrobe would get too narrow; the background is cropped, not stretched.
+      stops where the wardrobe would get too narrow; the background is cropped, not stretched, and the character is not cut off at the widest.
 - [ ] Resizing from tall to short: the last row of the grid never overlaps the page buttons.
 - [ ] Collapse/expand the outfit list (red button at the top-left of the preview); the Situations tab still fits.
 - [ ] Extended zoom: the mouse wheel zooms further in and out. Link outfit puts a link in chat.
@@ -100,6 +100,22 @@ zip (`mklink /J AddOns\BetterTransmog_Icons AddOns\BetterTransmog\BetterTransmog
 - [ ] Color search (Items and Sets tabs): the color button sits between the search box and the filter, also at the
       narrowest window. A swatch filters the grid; "Match my outfit", "Exact color..." and right-click > "Find
       similar colors" work; right-clicking the button shows everything again.
+- [ ] Collections window, both clients: drag the title bar on any tab; on Appearances drag the bottom-right corner: more
+      columns and rows. Switch to Mounts and back: Blizzard's size there, yours on Appearances, the tab buttons do not
+      move. Close and reopen, `/reload`, `/btm reset`. In combat: no move or resize, no ADDON_ACTION_BLOCKED, toys still work.
+- [ ] Appearances > Items there: page number, first/last page, mouse wheel, search, slot buttons, weapon types, class filter,
+      weapon enchants, tooltips, right-click > favorite, clicking an appearance link in chat goes to its page. The color
+      button works on Items and Sets. Forever: "Show missing" in the Filter menu. Turning "Enhance the Collections window"
+      off and on while it is open switches between Blizzard's grid and ours.
+- [ ] Armor types there: only plate, plate and mail, plate and cosmetic, all; another class; the menu is gone for cloaks and weapons.
+      The mouse wheel turns the pages over cards and between them. The reset button in the title bar shows up after a change.
+- [ ] Dressing room, both clients: move, resize, minimize and maximize (own sizes), try on several items, close and reopen, reset
+      button, custom set list open, background not stretched, the whole character in view when very wide and very narrow. Blizzard's own buttons at the bottom all still work.
+- [ ] With a big Collections window: open the dressing room, the macro window and the character window. They go beside it, not
+      under it. Close it: they are back in Blizzard's places. The same with the dressing room moved over it: a click brings it on top.
+- [ ] Outfits window: the whole character stays in view with the preview at its widest and narrowest.
+- [ ] Icon search in the macro window, equipment sets (Character window), bank tab settings, guild bank tabs: the row fits, search
+      and filters work, the picked icon is saved. Macros can still be made, changed and dragged to the bars.
 - [ ] Settings cog in the title bar opens the settings without closing the transmog window.
 - [ ] Turn "Enhance the transmog window" off and on while it is open: it switches between Blizzard's
       layout and ours without errors.
@@ -116,7 +132,7 @@ zip (`mklink /J AddOns\BetterTransmog_Icons AddOns\BetterTransmog\BetterTransmog
       the settings.
 - [ ] With **BetterWardrobe**: no overlapping buttons; its tabs reflow when resizing; its UI toggle works; Items, Sets, Extra Sets and Custom Sets show our page controls (centered, no second page box or first/last buttons); its Items Filter menu has "Show missing" and it works; one color button per tab (ours) that also filters its Sets and Extra Sets tabs, and its own button is back with "Color search" off.
 - [ ] With **Plumber**: with "Outfit Collection: Quick Access" on, log in: one chat line, it is off and greyed out in `/plumber` with the reason; no help button at the NPC. Turn off "Enhance": it can be turned on again; turn "Enhance" back on: off again, asks for a reload.
-- [ ] With **BlizzMove**: one chat note; BlizzMove no longer moves the transmog window.
+- [ ] With **BlizzMove**: one chat note; BlizzMove no longer moves the transmog window (and one note each for the Collections window and the dressing room).
 - [ ] Anything specific to the changes in this release.
 
 ## 4. Update the changelog
@@ -131,12 +147,17 @@ in-game What's new window (through the generated `ChangelogData.lua`).
    ```
 
    The heading must match the tag **exactly** (including the `v`, and `-beta1` for a beta).
-2. Read the notes as a player would: short, what changed for *them*. Each note is one line in the window:
-   `- **Name.** One short sentence.`, with the details in nested bullets. New pictures: `/btm shots` in a dev checkout, then
-   `python tools/whats_new_pictures.py`. Group them under `### New`,
+2. **Make it look nice, every release** (also for a beta):
+   - Every note under New has a fitting icon in `tools/whats_new_icons.json` (`--check` fails without one).
+   - Does `tools/WhatsNewShots.lua` have a shot for everything new that is nice to see, and do its older shots still match how
+     things look? Update it first. Then type `/btm shots` in a dev checkout, once with the transmog window open and once with
+     the Collections window, reload, and run `python tools/whats_new_pictures.py`.
+   - Look at every new picture. `python tools/make_changelog.py` lists the New notes that have none.
+3. Read the notes as a player would: short, what changed for *them*. Each note is one line in the window:
+   `- **Name.** One short sentence.`, with the details in nested bullets. Group them under `### New`,
    `### Improved`, `### Fixed` or `### Removed` (these get colors in game). Supported formatting:
    `-` bullets (indent 2 spaces to nest), paragraphs, `**bold**`, `` `code` ``.
-3. Regenerate and verify:
+4. Regenerate and verify:
 
    ```sh
    python tools/make_changelog.py
@@ -147,12 +168,12 @@ in-game What's new window (through the generated `ChangelogData.lua`).
    by hand.
    It also puts the pictures from `media/whats-new/` below their notes. CurseForge loads them from GitHub's `main`
    branch, so push `main` before the tag.
-4. If something works differently now, update `docs/GUIDE.md`. The README only changes for a big new feature.
-5. Optional: `/reload` in game and look at `/btm changelog`.
-6. Commit both files:
+5. If something works differently now, update `docs/GUIDE.md`. The README only changes for a big new feature.
+6. Restart the game (new pictures need that) and look at `/btm since <last released version>`.
+7. Commit the notes with their pictures and icons:
 
    ```sh
-   git add CHANGELOG.md ChangelogData.lua
+   git add CHANGELOG.md ChangelogData.lua media tools
    git commit -m "Release v3.0.0"
    ```
 
@@ -182,7 +203,62 @@ After the release, new work goes under a fresh `## Unreleased` heading at the to
 
 ---
 
+## Beta versions for testers
+
+A beta is a real upload to CurseForge and Wago, but only players who chose beta versions for this addon get it.
+Everyone else stays on the last stable version. Use it for anything you want tested before it goes out.
+
+**1. Publish a beta.** Commit the work with its notes, icons and pictures (step 4.2) under `## Unreleased`. Leave that heading as it is: the
+workflow puts the beta's name there in the zip. Then:
+
+```sh
+python tools/make_changelog.py            # regenerate ChangelogData.lua, commit it if it changed
+python tools/make_changelog.py --check    # must print nothing and exit 0
+git push origin main
+git tag -a v3.5.0-beta1 -m "v3.5.0-beta1"
+git push origin v3.5.0-beta1
+```
+
+The number is the version it will become, plus `-beta1`. A beta can also be tagged on a feature branch that
+is not merged yet (push the branch instead of `main`).
+
+**2. Testers find something.** Fix it, commit, and tag `v3.5.0-beta2`, then `-beta3`, ... Never move or reuse a
+beta tag. There is no need for a stable patch version.
+
+**3. All good: release it.** Follow the normal steps from step 4: rename `## Unreleased` to
+`## v3.5.0 (date)`, commit, tag `v3.5.0`. The notes cover everything since the last stable version. Testers
+get it too, because it is newer than the last beta. Don't change the beta's file type to *Release* on the
+website instead: players would then have a version called `-beta2`.
+
+**A stable fix while a beta is running.** `main` then has unreleased work, so start from the last stable tag:
+
+```sh
+git checkout -b hotfix v3.4.0
+# fix it, add "## v3.4.1 (date)" at the top of CHANGELOG.md, run tools/make_changelog.py, commit
+git tag -a v3.4.1 -m "v3.4.1"
+git push origin hotfix v3.4.1
+git checkout main
+git merge hotfix                          # keep "## Unreleased" above "## v3.4.1", run make_changelog.py
+```
+
+Then publish a new beta: the fix is now the newest file, so testers may have been moved to it.
+
+**What testers do** (once per addon):
+
+- CurseForge app: My Addons, open the addon's menu, set its release type to **Beta**, then update.
+- WowUp: right-click the addon > **Channel** > **Beta**.
+- By hand: the zip of the *Pre-release* on the GitHub releases page.
+
+In game, the What's new window (All versions > "Installed:") shows which beta they run. Ask for it in every report.
+To go back, set it to Release/Stable and reinstall. A beta can change saved settings, so a tester who wants to
+be safe first copies the game's `WTF` folder.
+
+---
+
 ## Troubleshooting
+
+**"Check tag name" failed.** The tag is not `vX.Y.Z` or `vX.Y.Z-beta1`. Nothing was published: delete it
+(`git tag -d <tag>`, `git push origin :refs/tags/<tag>`) and push the right one.
 
 **"Check in-game changelog" failed.** Its log says why:
 

@@ -733,22 +733,76 @@ local function RestorePosition()
     frame:SetSize(LIST_W, ns.Clamp(saved.height or DEFAULT_H, MIN_H, MAX_H))
 end
 
--- Width (and minimum height) for the preview's state. The window keeps its left edge, so the list
--- stays put and the preview opens to the right (or the window shifts left if the screen ends there).
+-- The screen's width in the window's own units.
+local function ScreenWidth()
+    return UIParent:GetWidth() * UIParent:GetEffectiveScale() / frame:GetEffectiveScale()
+end
+
+local function AnchorTopLeft(left, top)
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+end
+
+-- Size for the preview's state. The window keeps its left edge, so the list stays put and the preview
+-- opens to the right (or the window shifts left if the screen ends there).
 local function ApplyPreviewSize()
     local open = Preview.IsOpen()
-    local width = LIST_W + (open and Preview.WIDTH or 0)
-    local minH = open and Preview.MIN_HEIGHT or MIN_H
+    local height = ns.Clamp(frame:GetHeight(), open and Preview.MIN_HEIGHT or MIN_H, MAX_H)
+    local width = LIST_W + (open and Preview.FitWidth(ns.db.outfitsWindow.previewWidth, height) or 0)
     local left, top = frame:GetLeft(), frame:GetTop()
-    local screenW = UIParent:GetWidth() * UIParent:GetEffectiveScale() / frame:GetEffectiveScale()
     if left and top then
-        left = math.max(0, math.min(left, screenW - width))
-        frame:ClearAllPoints()
-        frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+        AnchorTopLeft(math.max(0, math.min(left, ScreenWidth() - width)), top)
     end
-    Compat.SetResizeBounds(frame, width, minH, width, MAX_H)
-    frame:SetSize(width, ns.Clamp(frame:GetHeight(), minH, MAX_H))
+    frame:SetSize(width, height)
     frame.CornerLine:SetShown(open)
+    SavePosition()
+end
+
+-- Resize grip: height only while the preview is closed, also the preview's width while it is open. Not
+-- StartSizing: its bounds are fixed, but the widths allowed here depend on the height. The OnUpdate only
+-- runs while the grip is dragged.
+local function CursorPosition()
+    local scale = frame:GetEffectiveScale()
+    local x, y = GetCursorPosition()
+    return x / scale, y / scale
+end
+
+local function Grip_OnUpdate(grip)
+    local x, y = CursorPosition()
+    local left, top = grip.left, grip.top
+    local open = Preview.IsOpen()
+    local minH, maxH = open and Preview.MIN_HEIGHT or MIN_H, math.min(MAX_H, top)
+    local room = ScreenWidth() - left - LIST_W -- for the preview, up to the screen's right edge
+    if open then maxH = math.min(maxH, room / Preview.MIN_RATIO) end -- a taller one would need more width
+    local height = math.floor(ns.Clamp(top - y + grip.offsetY, minH, math.max(minH, maxH)) + 0.5)
+    local width = LIST_W
+    if open then
+        width = LIST_W + Preview.FitWidth(math.min(x + grip.offsetX - left - LIST_W, room), height)
+    end
+    if width ~= grip.width or height ~= grip.height then
+        grip.width, grip.height = width, height
+        frame:SetSize(width, height)
+    end
+end
+
+local function Grip_OnMouseDown(grip, button)
+    if button ~= "LeftButton" or InCombatLockdown() then return end
+    local left, top, right, bottom = frame:GetLeft(), frame:GetTop(), frame:GetRight(), frame:GetBottom()
+    if not (left and top and right and bottom) then return end
+    local x, y = CursorPosition()
+    grip.left, grip.top = left, top
+    grip.offsetX, grip.offsetY = right - x, y - bottom -- the corner keeps its distance to the cursor
+    grip.width, grip.height = nil, nil
+    AnchorTopLeft(left, top)
+    grip:SetScript("OnUpdate", Grip_OnUpdate)
+end
+
+-- Released, or the window closed during the drag.
+local function Grip_Stop(grip)
+    if not grip:GetScript("OnUpdate") then return end
+    grip:SetScript("OnUpdate", nil)
+    -- Only a drag saves the width: opening the preview in a shorter window doesn't forget it.
+    if grip.width and Preview.IsOpen() then ns.db.outfitsWindow.previewWidth = grip.width - LIST_W end
     SavePosition()
 end
 
@@ -971,8 +1025,6 @@ local function CreateWindow()
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)
     frame:SetMovable(true)
-    frame:SetResizable(true)
-    Compat.SetResizeBounds(frame, LIST_W, MIN_H, LIST_W, MAX_H)
     frame:RegisterForDrag("LeftButton")
     frame:SetScript("OnDragStart", frame.StartMoving)
     frame:SetScript("OnDragStop", function(f)
@@ -1026,7 +1078,7 @@ local function CreateWindow()
     frame.Status:SetJustifyH("LEFT")
     frame.Status:SetWordWrap(false)
 
-    -- Vertical resize grip
+    -- Resize grip
     local grip = CreateFrame("Button", nil, frame)
     grip:SetSize(16, 16)
     grip:SetPoint("BOTTOMRIGHT", -5, 5)
@@ -1034,11 +1086,9 @@ local function CreateWindow()
     grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
     grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
     grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-    grip:SetScript("OnMouseDown", function() frame:StartSizing("BOTTOM") end)
-    grip:SetScript("OnMouseUp", function()
-        frame:StopMovingOrSizing()
-        SavePosition()
-    end)
+    grip:SetScript("OnMouseDown", Grip_OnMouseDown)
+    grip:SetScript("OnMouseUp", Grip_Stop)
+    grip:SetScript("OnHide", Grip_Stop)
 
     Preview.Attach(frame, UpdateSelection)
     if Preview.IsSupported() then CreatePreviewToggle() end

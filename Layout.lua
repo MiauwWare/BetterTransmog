@@ -96,6 +96,38 @@ end
 
 Layout.FitBackground = FitBackground -- also used by the Outfits window's preview
 
+-- Keeps a whole character in view in a model scene of any shape (Outfits window's preview, dressing room).
+-- The game spreads the camera's field of view over the diagonal (vertical half angle = fov / 2 / sqrt(aspect^2 + 1), see
+-- CalculateProjectionHalfTan in Blizzard's ModelSceneMixin.lua): a wider scene sees less of the height, and cuts off
+-- the head. Widen it, so the character always fills as much of the scene as in Blizzard's shape.
+-- baseFov: the field of view Blizzard gave the scene. baseAspect: width / height of Blizzard's scene.
+local MAX_FOV = 3 -- radians
+
+function Layout.FitCamera(scene, baseFov, baseAspect)
+    local width, height = scene:GetSize()
+    if width <= 0 or height <= 0 then return end
+    local aspect = width / height
+    local half = baseFov / 2 / math.sqrt(baseAspect ^ 2 + 1)
+    -- Narrower than Blizzard's: keep the width in view instead of the height.
+    if aspect < baseAspect then half = math.atan(math.tan(half) * baseAspect / aspect) end
+    scene:SetCameraFieldOfView(math.min(MAX_FOV, 2 * half * math.sqrt(aspect ^ 2 + 1)))
+end
+
+-- Blizzard's transmog preview. Only when it is wider than Blizzard's: our normal width is narrower, and shows the whole
+-- character as it is.
+Layout.PREVIEW_ASPECT = 658 / 860 -- Blizzard's width / height
+local previewScene, previewFov    -- the preview's ModelScene and Blizzard's field of view for it
+
+local function FitPreviewCamera()
+    if not (applied and previewFov) then return end
+    local width, height = previewScene:GetSize()
+    if height > 0 and width / height > Layout.PREVIEW_ASPECT then
+        Layout.FitCamera(previewScene, previewFov, Layout.PREVIEW_ASPECT)
+    else
+        previewScene:SetCameraFieldOfView(previewFov)
+    end
+end
+
 local function OnPreviewSizeChanged(preview, width, height)
     if not applied then return end
     FitBackground(preview.Background, backgroundAtlas, width, height)
@@ -521,6 +553,7 @@ function Layout.Apply(f)
     local background = f.CharacterPreview.Background
     if background and backgroundAtlas == nil then backgroundAtlas = background.GetAtlas and background:GetAtlas() or false end
     applied = true
+    FitPreviewCamera()
     ApplyAnchors()
     for pc in pairs(hooked) do FitViewAbovePaging(pc) end
     if collapseButton then collapseButton:Show() end
@@ -532,6 +565,7 @@ function Layout.Revert(f)
     if not applied then return end
     if widthHandle then widthHandle:Hide() end -- before applied = false: saves a drag in progress
     applied = false
+    if previewFov then previewScene:SetCameraFieldOfView(previewFov) end
     if collapseButton then collapseButton:Hide() end
     f.OutfitCollection:Show()
     local background = f.CharacterPreview.Background
@@ -563,6 +597,11 @@ ns.OnTransmogLoaded(function(f)
     CreateCollapseButton(preview)
     CreateWidthHandle(preview)
     preview:HookScript("OnSizeChanged", OnPreviewSizeChanged)
+    local scene = preview.ModelScene
+    if scene and scene.GetCameraFieldOfView and scene.SetCameraFieldOfView then
+        previewScene, previewFov = scene, scene:GetCameraFieldOfView()
+        scene:HookScript("OnSizeChanged", FitPreviewCamera)
+    end
     tc:HookScript("OnSizeChanged", Layout.ScheduleReflow)
     -- Tab switches (Blizzard's and other addons' tabs): the new tab may have been laid out for another size.
     if f.WardrobeCollection.SetTab then hooksecurefunc(f.WardrobeCollection, "SetTab", Layout.ScheduleReflow) end

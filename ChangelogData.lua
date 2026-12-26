@@ -8,8 +8,52 @@ function ns.GetChangelogData()
 	return {
 		{ version = "Unreleased", date = nil,
 			sections = {
+				{ title = "New", items = {
+					{ name = "A bigger Collections window", line = "Move it anywhere, and resize the Appearances tab to see many more appearances at once.", icon = 134344, picture = "a-bigger-collections-window", more = {
+						"The grid gets more columns and rows as the window grows. Scroll to turn the pages, click the page number to jump to one, or use the new first and last page buttons.",
+						"The size only counts for Appearances. Mounts, pets, toys and the other tabs keep their own size, and the tab buttons stay where they are.",
+						"Size and position are remembered. The round arrow in the title bar puts everything back to normal.",
+						"During combat the window can't be moved or resized.",
+						"You can turn this off with \"Enhance the Collections window\" in the settings.",
+						"Where: drag the title bar to move the Collections window, and its bottom-right corner on the Appearances tab to resize it.",
+					} },
+					{ name = "Search by color in your collection", line = "The color search now also works in the Collections window.", icon = 134139, picture = "search-by-color-in-your-collection", more = {
+						"|cffffd100Match my outfit|r finds what goes with what you are wearing, or with the look in the dressing room if that is open.",
+						"A set is also shown when just one of its other versions has the color.",
+						"Where: the color button next to the search box on the Appearances tab, for Items and Sets.",
+					} },
+					{ name = "Choose which armor types you see", line = "Only plate? Plate and mail? Plate and cosmetic? Pick any combination.", icon = 132738, picture = "choose-which-armor-types-you-see", more = {
+						"Works in the Collections window, for every armor slot. \"All armor types\" shows everything again.",
+						"Your choice is remembered for each class.",
+						"Where: the \"All armor types\" menu above the appearances, on the Appearances tab.",
+					} },
+					{ name = "A bigger dressing room", line = "Move the dressing room where you like, and make it as big as you want.", icon = 134148, picture = "a-bigger-dressing-room", more = {
+						"The background is cropped to fit, so it doesn't get stretched.",
+						"The normal and the minimized dressing room each remember their own size. The round arrow in the title bar puts everything back to normal.",
+						"You can turn this off with \"Enhance the dressing room\" in the settings.",
+						"Where: drag the title bar to move it, and the bottom-right corner to resize it.",
+					} },
+					{ name = "Show missing in your collection", line = "On WoW Forever, the Collections window can now list what you haven't collected yet.", icon = 132172, picture = "show-missing-in-your-collection", more = {
+						"Hover over a missing appearance to see where it comes from.",
+						"On Retail the game can already do this: tick \"Not Collected\" in the same menu.",
+						"Where: tick \"Show missing\" in the Filter menu of the Appearances tab. It is off until you do.",
+					} },
+					{ name = "Icon search everywhere", line = "Search icons by name wherever you pick one, not just for outfits.", icon = 134441, picture = "icon-search-everywhere", more = {
+						"It works for macros, equipment sets, bank tabs and guild bank tabs, and in other addons that use the game's icon window.",
+						"The first button shows the icons that belong there: |cffffd100My spells|r for a macro, |cffffd100Equipped|r for an equipment set, |cffffd100This outfit|r for an outfit.",
+						"The setting is now called \"Icon search\".",
+						"Where: any window where you choose a name and an icon.",
+					} },
+				} },
 				{ title = "Improved", items = {
 					{ name = "A simpler version list", line = "\"All versions\" in the What's new window is now one plain list." },
+					{ name = "Wider outfit preview", line = "You can now change the width of the preview in the Outfits window.", more = {
+						"It also gets wider by itself when you make the window tall, so it no longer turns long and thin.",
+						"Your whole character stays in view at any width.",
+						"Where: drag the bottom-right corner of the Outfits window while the preview is open.",
+					} },
+					{ name = "Whole character in a wide transmog preview", line = "A very wide character preview no longer makes your character too big to fit." },
+					{ name = "The outfit preview remembers your zoom", line = "The Outfits window keeps the last zoom level for each of your characters." },
 				} },
 			} },
 		{ version = "v3.4.0", date = "2026-12-25",

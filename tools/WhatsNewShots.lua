@@ -1,7 +1,8 @@
 -- DEVELOPMENT ONLY: takes the pictures for the What's new window. Never in a release: tools/ is not
 -- packaged, and the packager drops this file's lines from the TOC (#@do-not-package@).
 --
---   /btm shots           every picture; open the transmog window at a transmogrifier first
+--   /btm shots           every picture of the window that is open: the transmog window (at a transmogrifier), or
+--                        the Collections window on its Appearances tab. Do both, one after the other.
 --   /btm shots <words>   only the pictures with one of these words in their name ("jump copy", ...)
 --   /btm since v3.3.0    the What's new window, as after an update from that version
 --
@@ -9,14 +10,15 @@
 -- to cut out (ns.db.devShots, written to disk by the reload at the end). Then run
 -- `python tools/whats_new_pictures.py`, which makes media/whats-new/<name>.jpg.
 --
--- This drives Blizzard's transmog window from addon code, which taints it: that is why it ends with a
+-- This drives Blizzard's windows from addon code, which taints them: that is why it ends with a
 -- reload. Never copy anything from here into the addon.
 
 local _, ns = ...
 
 local ASPECT = 2 -- pictures are twice as wide as high
 local thread, overlay
-local shots      -- what this run took: ns.db.devShots
+local shots      -- what was taken: ns.db.devShots
+local taken = 0  -- by this run
 
 ---------------------------------------------------------------------------
 -- Running step by step
@@ -79,7 +81,11 @@ local function Take(name, left, bottom, width)
         Wait(0.1)
     end
     if answer ~= "SCREENSHOT_SUCCEEDED" then error("the game could not save the screenshot", 0) end
+    for i = #shots, 1, -1 do
+        if shots[i].name == name then table.remove(shots, i) end
+    end
     shots[#shots + 1] = shot
+    taken = taken + 1
     ns.Print("Picture: " .. name)
     Wait(1.2) -- file names have whole seconds: never two in the same one
 end
@@ -133,7 +139,158 @@ local function ColorButton(tab)
     end)
 end
 
+-- The Collections window -------------------------------------------------------
+
+local function JournalGrid()
+    return FindChild(WardrobeCollectionFrame.ItemsCollectionFrame, function(child) return child.PagingControls ~= nil end)
+end
+
+-- Our cards that show something, in any order.
+local function JournalCards()
+    local cards = {}
+    for _, child in ipairs({ JournalGrid():GetChildren() }) do
+        if child.visualInfo and child:IsVisible() then cards[#cards + 1] = child end
+    end
+    return cards
+end
+
+-- Twice as wide as high, like the pictures; `after` = JournalSizeBack puts the player's size back.
+local function WideJournal()
+    WardrobeCollectionFrame:SetTab(1) -- Items
+    ns.db.collectionsWindow.width, ns.db.collectionsWindow.height = 1212, 606
+    ns.Collections.Refresh()
+    Wait(1)
+end
+
+local function JournalSizeBack(before)
+    ns.db.collectionsWindow.width, ns.db.collectionsWindow.height = before.journalWidth, before.journalHeight
+    ns.db.showMissingCollections = before.showMissingCollections
+    ns.Collections.Refresh()
+    ns.CollectionsGrid.Refresh()
+end
+
+-- window: which window the picture needs, "transmog" if left out.
 local SHOTS = {
+    { name = "a-bigger-collections-window", window = "collections", run = function(name)
+        WideJournal()
+        JournalGrid().PagingControls:SetCurrentPage(2)
+        Wait(3)
+        local left, bottom, width, height = Rect(CollectionsJournal)
+        Take(name, left, bottom + height - width / ASPECT, width)
+    end, after = JournalSizeBack },
+
+    { name = "search-by-color-in-your-collection", window = "collections", run = function(name)
+        WideJournal()
+        local button = FindChild(WardrobeCollectionFrame, function(child) return child.Clear ~= nil and child.stripes ~= nil end)
+        if not (button and button:IsShown()) then return "no color button" end
+        Click(button)
+        local popup = FindChild(CollectionsJournal, function(child) return child.swatches ~= nil end)
+        for _, key in ipairs({ "purple", "blue", "red", "gold", "green", "brown" }) do
+            for _, swatch in ipairs(popup.swatches) do
+                if swatch.key == key then Click(swatch) end
+            end
+            Wait(0.3)
+            if #JournalCards() >= 24 then break end
+        end
+        Wait(3)
+        local _, bottom, _, _, scale = Rect(popup)
+        local _, buttonBottom, _, buttonHeight = Rect(button)
+        local top = buttonBottom + buttonHeight + 12 * scale
+        bottom = bottom - 12 * scale
+        local width = (top - bottom) * ASPECT
+        local left, _, windowWidth = Rect(CollectionsJournal)
+        Take(name, left + windowWidth - 8 * scale - width, bottom, width)
+        popup:Hide()
+        Click(button, "RightButton")
+    end, after = JournalSizeBack },
+
+    { name = "choose-which-armor-types-you-see", window = "collections", run = function(name)
+        WideJournal()
+        local dropdown = FindChild(JournalGrid(), function(child) return child.SetupMenu ~= nil end)
+        if not (dropdown and dropdown:IsShown()) then return "pick an armor slot first, like the head" end
+        local classID = C_TransmogCollection.GetClassFilter and C_TransmogCollection.GetClassFilter() or select(3, UnitClass("player"))
+        local chosen = ns.db.armorTypes[classID]
+        ns.db.armorTypes[classID] = { plate = true, mail = true }
+        ns.CollectionsGrid.Refresh()
+        Wait(3)
+        dropdown:OpenMenu()
+        Wait(0.5)
+        local _, bottom, _, height, scale = Rect(dropdown)
+        local left, _, windowWidth = Rect(CollectionsJournal)
+        local width = 560 * scale
+        local top = bottom + height + 46 * scale -- from the search box down
+        Take(name, left + windowWidth - 8 * scale - width, top - width / ASPECT, width)
+        dropdown:CloseMenu()
+        ns.db.armorTypes[classID] = chosen
+        ns.CollectionsGrid.Refresh()
+    end, after = JournalSizeBack },
+
+    { name = "show-missing-in-your-collection", window = "collections", run = function(name)
+        if not ns.AppearanceList then return "only on WoW Forever" end
+        WideJournal()
+        ns.db.showMissingCollections = true
+        ns.CollectionsGrid.Refresh()
+        Wait(0.5)
+        local paging = JournalGrid().PagingControls
+        local function HasMissing(page)
+            paging:SetCurrentPage(page)
+            Wait(0.05)
+            for _, card in ipairs(JournalCards()) do
+                if not card.visualInfo.isCollected then return true end
+            end
+            return false
+        end
+        -- Your own come first: find the first page with a missing one.
+        local low, high = 1, paging:GetMaxPages()
+        while low < high do
+            local middle = math.floor((low + high) / 2)
+            if HasMissing(middle) then high = middle else low = middle + 1 end
+        end
+        if not HasMissing(low) then return "nothing is missing in this slot, pick another one" end
+        Wait(3)
+        local left, bottom, width, height = Rect(CollectionsJournal)
+        Take(name, left, bottom + height - width / ASPECT, width)
+    end, after = JournalSizeBack },
+
+    -- (These two last: opening other windows moves the Collections window.)
+    { name = "a-bigger-dressing-room", window = "collections", run = function(name)
+        ns.db.dressingRoom.full = { width = 700, height = 505 }
+        DressUpFrame_Show(DressUpFrame)
+        if DressUpFrame.MaximizeMinimizeFrame:IsMinimized() then DressUpFrame.MaximizeMinimizeFrame:Maximize(true) end
+        DressUpFrame:SetShownCustomSetDetailsPanel(true)
+        ns.DressingRoom.Refresh()
+        Wait(3)
+        local left, bottom, _, height = Rect(DressUpFrame)
+        if DressUpFrame.ModelScene.ControlFrame then DressUpFrame.ModelScene.ControlFrame:Hide() end -- (the mouse may be over it)
+        Wait(0.2)
+        local panelLeft, _, panelWidth = Rect(DressUpFrame.CustomSetDetailsPanel)
+        local width = panelLeft + panelWidth - left
+        Take(name, left, bottom + height - width / ASPECT, width)
+        HideUIPanel(DressUpFrame)
+    end, after = function(before)
+        ns.db.dressingRoom.full = before.dressingRoomSize
+        ns.DressingRoom.Refresh()
+    end },
+
+    { name = "icon-search-everywhere", window = "collections", run = function(name)
+        ShowMacroFrame()
+        Wait(0.5)
+        local popup = MacroPopupFrame
+        popup.mode = IconSelectorPopupFrameModes.New
+        popup:Show()
+        Wait(0.5)
+        local row = FindChild(popup.BorderBox, function(child) return child.Search ~= nil and child.Buttons ~= nil end)
+        if row then
+            row.Search:SetText("fire")
+            Wait(4) -- the icon names load, then the search runs
+            local left, bottom, width, height = Rect(popup)
+            Take(name, left, bottom + height - width / ASPECT, width)
+        end
+        popup:Hide()
+        HideUIPanel(MacroFrame)
+        if not row then return "no search box (is \"Icon search\" on?)" end
+    end },
+
     { name = "search-by-color", run = function(name)
         ShowTab(TransmogFrame.WardrobeCollection.itemsTabID)
         Wait(0.5)
@@ -258,7 +415,7 @@ local SHOTS = {
         local row = FindChild(popup.BorderBox, function(child) return child.Search ~= nil and child.Buttons ~= nil end)
         if not row then
             popup:Hide()
-            return "no search box (is \"Search outfit icons\" on?)"
+            return "no search box (is \"Icon search\" on?)"
         end
         row.Search:SetText("sword")
         Wait(4) -- the icon names load, then the search runs
@@ -347,26 +504,37 @@ local function Finish(message)
     events:UnregisterAllEvents()
     SetCVar("screenshotQuality", before.quality)
     ns.Print(message)
-    if shots and #shots > 0 then StaticPopup_Show("BETTERTRANSMOG_SHOTS_DONE", ("%d picture(s) taken."):format(#shots)) end
+    if taken > 0 then StaticPopup_Show("BETTERTRANSMOG_SHOTS_DONE", ("%d picture(s) taken."):format(taken)) end
 end
 
 local function Run(words)
     if running then return ns.Print("Already taking pictures.") end
     if InCombatLockdown() then return ns.Print("Not in combat.") end
-    if not (TransmogFrame and TransmogFrame:IsShown()) then
-        return ns.Print("Open the transmog window at a transmogrifier first, then type this again.")
+    local open = {
+        transmog = TransmogFrame ~= nil and TransmogFrame:IsShown(),
+        collections = WardrobeCollectionFrame ~= nil and WardrobeCollectionFrame:IsVisible() and ns.CollectionsGrid.IsActive(),
+    }
+    if not (open.transmog or open.collections) then
+        return ns.Print("Open the transmog window at a transmogrifier, or the Collections window on its Appearances tab, "
+            .. "then type this again.")
     end
     if ns.Compat.IsAddOnLoaded("BetterWardrobe") then
         ns.Print("BetterWardrobe is on, so the pictures will show its window. Turn it off for clean ones.")
     end
     running = true
-    shots = {}
+    -- Today's earlier pictures stay, so the two windows can be done one after the other.
+    shots, taken = {}, 0
+    for _, shot in ipairs(ns.db.devShots or {}) do
+        if type(shot.time) == "string" and shot.time:sub(1, 6) == date("%m%d%y") then shots[#shots + 1] = shot end
+    end
     ns.db.devShots = shots
-    before = { showMissingItems = ns.db.showMissingItems, quality = GetCVar("screenshotQuality") }
+    before = { showMissingItems = ns.db.showMissingItems, quality = GetCVar("screenshotQuality"),
+        showMissingCollections = ns.db.showMissingCollections,
+        dressingRoomSize = ns.db.dressingRoom.full, journalWidth = ns.db.collectionsWindow.width, journalHeight = ns.db.collectionsWindow.height }
     SetCVar("screenshotQuality", "10")
     events:RegisterEvent("SCREENSHOT_SUCCEEDED")
     events:RegisterEvent("SCREENSHOT_FAILED")
-    ns.Print("Taking pictures. Keep the mouse still, outside the transmog window.")
+    ns.Print("Taking pictures. Keep the mouse still, outside the window.")
     -- One coroutine per shot, so that one that fails does not stop the others.
     local index, skipped = 0, {}
     local function Next()
@@ -380,6 +548,11 @@ local function Run(words)
         local wanted = words == ""
         for word in words:gmatch("%S+") do wanted = wanted or shot.name:find(word, 1, true) ~= nil end
         if not wanted then return Next() end
+        local window = shot.window or "transmog"
+        if not open[window] then
+            skipped[#skipped + 1] = shot.name .. ": needs the " .. window .. " window"
+            return Next()
+        end
         ShotDone = function(problem)
             thread = nil
             if overlay then overlay:Hide() end

@@ -1,9 +1,9 @@
 -- BetterTransmog: other addons
 --
--- BlizzMove: it can also move the transmog window, and the two would fight over its position. The
---   first time both are installed, BetterTransmog asks BlizzMove (through its public API) to leave the
---   transmog window alone and says so in chat. If the player turns it back on in BlizzMove, that choice
---   is kept (and "Enhance the transmog window" can be turned off here instead).
+-- BlizzMove: it can also move the transmog window, Collections window and dressing room, and the two would fight
+--   over their position. The first time both are installed, BetterTransmog asks BlizzMove (through its public API)
+--   to leave each of them alone and says so in chat. If the player turns one back on in BlizzMove, that choice
+--   is kept (and "Enhance the ..." can be turned off here instead).
 --
 -- BetterWardrobe (Better Wardrobe and Transmog): no code needed here.
 --   * Its buttons sit next to the close button and on the character preview's top-left; ours are on the
@@ -11,6 +11,10 @@
 --   * The grid reflow (Layout.lua) works on any wardrobe tab built on Blizzard's paged grid, so its
 --     tabs grow with the window too; tabs built differently are left alone.
 --   * Its page controls in the transmog window are replaced by ours (TakeOver in PageSelect.lua).
+--   * On the Collections window's Appearances tab it shows its own frame instead of Blizzard's: that keeps its
+--     size, grid and tools (we only act while Blizzard's WardrobeCollectionFrame is shown). Its button to switch
+--     between the two sits next to the close button, which our drag handle leaves free.
+--   * It sets the dressing room's size again after every item you try on; DressingRoom.lua puts the player's back.
 --
 -- Plumber: its "Outfit Collection: Quick Access" module hooks the transmog window's OnShow after us and
 --   puts Blizzard's full window back on every open: fixed size, every panel shown, and the help button
@@ -20,17 +24,29 @@
 
 local _, ns = ...
 
-local function HandleBlizzMove()
+-- flag: the saved "BlizzMove was told once" flag. addon: the one the window comes from (nil: always loaded).
+-- what: the window's name for the player.
+local function TakeFromBlizzMove(flag, addon, frameName, what)
     local api = _G.BlizzMoveAPI
-    if ns.db.blizzMoveHandled or not ns.db.enhanceWindow then return end
-    if type(api) ~= "table" or not api.SetFrameDisabled then return end
-    ns.db.blizzMoveHandled = true
-    local addon, frameName = ns.Compat.TRANSMOG_ADDON, "TransmogFrame"
+    if ns.db[flag] or type(api) ~= "table" or not api.SetFrameDisabled then return end
+    ns.db[flag] = true
     local ok, disabled = pcall(api.IsFrameDisabled, api, addon, frameName)
     if ok and disabled then return end
     if pcall(api.SetFrameDisabled, api, addon, frameName, true) then
-        ns.Print("BlizzMove will no longer move the transmog window; BetterTransmog moves and resizes it now. "
-            .. "(You can turn this back on in BlizzMove's settings.)")
+        ns.Print(("BlizzMove will no longer move the %s; BetterTransmog moves and resizes it now. "
+            .. "(You can turn this back on in BlizzMove's settings.)"):format(what))
+    end
+end
+
+local function HandleBlizzMove()
+    if ns.db.enhanceWindow then
+        TakeFromBlizzMove("blizzMoveHandled", ns.Compat.TRANSMOG_ADDON, "TransmogFrame", "transmog window")
+    end
+    if ns.db.enhanceCollections then
+        TakeFromBlizzMove("blizzMoveCollections", ns.Compat.COLLECTIONS_ADDON, "CollectionsJournal", "Collections window")
+    end
+    if ns.db.enhanceDressingRoom then
+        TakeFromBlizzMove("blizzMoveDressingRoom", nil, "DressUpFrame", "dressing room")
     end
 end
 

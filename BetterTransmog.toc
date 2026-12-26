@@ -23,6 +23,10 @@ ForeverAppearances.lua [AllowLoadGameType camelot]
 Missing.lua
 ColorData.lua
 ColorSearch.lua
+Collections.lua
+ArmorTypes.lua
+CollectionsGrid.lua
+DressingRoom.lua
 Extras.lua
 IconWords.lua
 IconPicker.lua
