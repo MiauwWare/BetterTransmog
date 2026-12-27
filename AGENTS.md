@@ -369,9 +369,12 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 | `CopyTransmog.lua` | Copy another player's transmog (`ns.CopyTransmog.Start(unit, guid)`, `ns.CopyTargetTransmog`, `ns.UpdateCopyButton`): unit menu entries, inspect window button (created when `Blizzard_InspectUI` loads), inspect request (one at a time, 5 s timeout), dressing room (undress, put on, retry pieces that return `DataPending`). |
 | `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`) + `BetterTransmog_OnAddonCompartment*` globals. |
 | `Settings.xml` / `Settings.lua` | Credit row template, settings category, copy-link popup, `ns.OpenSettings`. |
-| `media/logo.blp` | In-game icon (`## IconTexture`, minimap button). Not drawn by a script like the other addons' logos. |
-| `art/` | Screenshots for the CurseForge page. |
+| `media/logo.tga` | In-game icon (`## IconTexture`, minimap button), 64 px. **GENERATED** by `tools/make_logo.py`. No `logo.blp` next to it: both load as `media\logo`. |
+| `art/` | Logo pictures (`logo-400.png` = CurseForge), the first logo (`logo-old.blp`), screenshots for the CurseForge page. Not shipped. |
 | `tools/WhatsNewShots.lua` | Takes the pictures of the What's new window in the game (`/btm shots`): RELEASING.md > Pictures. |
+
+Logo (`tools/make_logo.py`): the first logo in the shared style (user's choice out of six, 2026-12-27): a helmet in two loose halves,
+gold and violet, cat ears where the horns were, the four-way move arrows in front.
 
 Shared state lives on the addon namespace `ns`; `_G.BetterTransmog` is a public handle (`AddColorData`, for the data addon).
 
