@@ -174,7 +174,7 @@ end)
 ---------------------------------------------------------------------------
 
 local function Help()
-    ns.Print("Commands: /btm [outfits] | copy | settings | changelog | reset | help")
+    ns.Print("Commands: /btm [outfits] | copy | settings | changelog | reset | kofi | help")
     ns.Print("/btm copy: see your target's transmog on your character, in the dressing room.")
     ns.Print(("Running on WoW %s (interface %d)."):format(ns.Compat.flavor, ns.Compat.interface))
 end
@@ -189,6 +189,8 @@ function ns.RunCommand(msg)
         if ns.OpenSettings then ns.OpenSettings() end
     elseif cmd == "changelog" or cmd == "changes" or cmd == "whatsnew" or cmd == "news" then
         if ns.ToggleChangelog then ns.ToggleChangelog() end
+    elseif cmd == "kofi" or cmd == "ko-fi" then
+        ns.ShowSupport()
     elseif cmd == "reset" then
         ns.ResetWindow()
     else

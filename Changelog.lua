@@ -461,6 +461,18 @@ local function CreateFooter()
     done:SetPoint("RIGHT", -24, 0) -- (the resize grip is in the corner)
     done:SetText("Got it")
     done:SetScript("OnClick", function() frame:Hide() end)
+
+    local support = CreateFrame("Button", nil, footer) -- a quiet link (Support.lua)
+    local text = support:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    text:SetPoint("CENTER")
+    text:SetText(ns.SUPPORT_LABEL)
+    support:SetSize(text:GetStringWidth() + 8, 24)
+    support:SetPoint("RIGHT", done, "LEFT", -16, 0)
+    local function Dim() text:SetTextColor(0.7, 0.68, 0.64) end
+    Dim()
+    support:SetScript("OnEnter", function() text:SetTextColor(1, 1, 1) end)
+    support:SetScript("OnLeave", Dim)
+    support:SetScript("OnClick", function() ns.ShowSupport() end)
 end
 
 local function CreateWindow()

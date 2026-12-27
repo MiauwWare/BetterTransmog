@@ -134,6 +134,7 @@ You need to be close enough to inspect the player, and out of combat.
 | `/btm copy` | See your target's transmog on your character |
 | `/btm settings` | Open the settings |
 | `/btm changelog` | What's new |
+| `/btm kofi` | Buy me a coffee: shows the link to my Ko-fi page |
 | `/btm reset` | Reset the size and position of the transmog window, Collections window and dressing room |
 | `/btm help` | List the commands (and which game client BetterTransmog is running on) |
 

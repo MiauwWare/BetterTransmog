@@ -343,7 +343,7 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 
 | File | Responsibility |
 |---|---|
-| `BetterTransmog.toc` | Metadata, SavedVariables, supported clients, compartment functions, load order (Compat → Core → Window → Layout → PageSelect → Grid → ForeverAppearances (Forever only, `[AllowLoadGameType camelot]`) → Missing → ColorData → ColorSearch → Collections → ArmorTypes → CollectionsGrid → DressingRoom → Extras → IconWords → IconPicker → Integrations → OutfitPreview → Outfits → CopyTransmog → Minimap → ChangelogData → Changelog → Settings.xml → Settings.lua). |
+| `BetterTransmog.toc` | Metadata, SavedVariables, supported clients, compartment functions, load order (Compat → Core → Window → Layout → PageSelect → Grid → ForeverAppearances (Forever only, `[AllowLoadGameType camelot]`) → Missing → ColorData → ColorSearch → Collections → ArmorTypes → CollectionsGrid → DressingRoom → Extras → IconWords → IconPicker → Integrations → OutfitPreview → Outfits → CopyTransmog → Minimap → ChangelogData → Changelog → Support → Settings.xml → Settings.lua). |
 | `Compat.lua` | Per-client differences (see Multi-client design), incl. `CreatePanelFrame` (modern `DefaultPanelFlatTemplate` window or classic fallback, used by every window; sets `TitleText`, `CloseButton` and the `inset*` margins). Loaded first; no events, no frames at load. |
 | `Core.lua` | DB defaults + v2 migration, event bus (`ns.RegisterEvent`), `ns.OnAddOnLoaded`/`ns.OnTransmogLoaded`, `ns.Print`, `ns.Clamp`, slash commands (`ns.RunCommand`), conditional `/rl`. |
 | `Window.lua` | Sessions, move/resize handles, bounds, position re-apply hooks, `ns.Window.Refresh/UpdateBounds/IsActive/IsSizing`, `ns.ResetWindow`, `ns.CreateResetButton`. |
@@ -392,6 +392,6 @@ Shared state lives on the addon namespace `ns`; `_G.BetterTransmog` is a public 
 
 ## Slash commands
 
-`/btm` or `/bettertransmog` → Outfits window (also `outfits`) · `copy` (target's transmog) · `settings` · `changelog` · `reset` (size/position
+`/btm` or `/bettertransmog` → Outfits window (also `outfits`) · `copy` (target's transmog) · `settings` · `changelog` · `kofi` (the Ko-fi link) · `reset` (size/position
 of the transmog window, Collections window and dressing room) · `help`. `/bt` was dropped after v3.0.0 (Bartender uses it).
 `/rl` reloads the UI, only registered when no other addon owns `/rl` at login.

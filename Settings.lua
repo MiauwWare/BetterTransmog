@@ -208,6 +208,11 @@ local function BuildSettings()
     Button("Bug report / feedback", "Get link", ShowIssuesLink,
         "Found a bug or have an idea? Opens a box with the link to BetterTransmog's GitHub issues page to copy.")
 
+    -- About -------------------------------------------------------------------
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("About"))
+
+    layout:AddInitializer(ns.CreateSupportButton("/btm kofi"))
+
     -- Credit ------------------------------------------------------------------
     layout:AddInitializer(Settings.CreateElementInitializer("BetterTransmogTextRowTemplate",
         { text = "|cffff80c0<3|r " .. ns.CREDIT }))
