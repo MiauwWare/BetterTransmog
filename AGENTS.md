@@ -44,7 +44,9 @@ row). Write the name exactly like that.
    Shift-click a row: link the outfit in chat. **Right-click the icon: toggle the lock** (like an
    outfit on the action bars, see Taint). Closes at combat start, reopens after; disabled during encounter restrictions.
 6. Minimap button (left: Outfits, right: settings, Shift: what's new, drag: move) + Addon Compartment entry.
-7. **All settings are findable via the Options search box.**
+7. **All settings are findable via the Options search box.** They are split into pages (user request, 2026-12-27): the main page
+   (whole addon, Outfits window) and below it **Transmog window**, **Collections window**, **Dressing room** (with copying a
+   transmog, which opens there) and **Search** (color and icon search: both work in more than one window).
    **Show missing** ("Show missing" in Blizzard's Filter menus of the Items and Sets tabs, two settings, off by
    default): uncollected appearances / sets with no pieces in the same grid, dimmed, after the collected ones.
    Click = preview on the character only: **never pending, never costs money, never blocks applying**.
@@ -368,7 +370,7 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 | `Outfits.lua` | Outfits window (`ns.ShowOutfits/ToggleOutfits`): `DefaultPanelFlatTemplate` (classic template fallback), list column 300 px drawn like Blizzard's outfit list (`transmog-outfit-*` atlases: spell-frame icon + card rows, dark column, divider lines; color fallbacks when an atlas is missing), Blizzard's `MinimalScrollBar` via `ScrollUtil.InitScrollFrameWithScrollBar` shown only while the list overflows (wheel-only fallback), grows by the preview's width while it is open. Resize grip: own `OnUpdate` while dragged (not `StartSizing`), height only with the preview closed; with it open also the preview's width, kept at 0.5–0.9 × the window height and at least 330 (`Preview.FitWidth`). |
 | `CopyTransmog.lua` | Copy another player's transmog (`ns.CopyTransmog.Start(unit, guid)`, `ns.CopyTargetTransmog`, `ns.UpdateCopyButton`): unit menu entries, inspect window button (created when `Blizzard_InspectUI` loads), inspect request (one at a time, 5 s timeout), dressing room (undress, put on, retry pieces that return `DataPending`). |
 | `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`) + `BetterTransmog_OnAddonCompartment*` globals. |
-| `Settings.xml` / `Settings.lua` | Credit row template, settings category, copy-link popup, `ns.OpenSettings`. |
+| `Settings.xml` / `Settings.lua` | Credit row template, settings category and its pages (requirement 7), copy-link popup, `ns.OpenSettings` (main page). |
 | `media/logo.tga` | In-game icon (`## IconTexture`, minimap button), 64 px. **GENERATED** by `tools/make_logo.py`. No `logo.blp` next to it: both load as `media\logo`. |
 | `art/` | Logo pictures (`logo-400.png` = CurseForge), the first logo (`logo-old.blp`), screenshots for the CurseForge page. Not shipped. |
 | `tools/WhatsNewShots.lua` | Takes the pictures of the What's new window in the game (`/btm shots`): RELEASING.md > Pictures. |

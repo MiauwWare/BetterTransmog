@@ -46,6 +46,11 @@ function ns.GetChangelogData()
 					} },
 				} },
 				{ title = "Improved", items = {
+					{ name = "Settings on separate pages", line = "Options are now sorted into pages, so you find them faster.", more = {
+						"Everything you had set stays as it was.",
+						"The search box of the game's Options still finds every setting.",
+						"Where: Esc > Options > AddOns, then expand BetterTransmog in the list on the left.",
+					} },
 					{ name = "A simpler version list", line = "\"All versions\" in the What's new window is now one plain list." },
 					{ name = "Wider outfit preview", line = "You can now change the width of the preview in the Outfits window.", more = {
 						"It also gets wider by itself when you make the window tall, so it no longer turns long and thin.",

@@ -54,6 +54,10 @@
 
 ### Improved
 
+- **Settings on separate pages.** Options are now sorted into pages, so you find them faster.
+  - Everything you had set stays as it was.
+  - The search box of the game's Options still finds every setting.
+  - Where: Esc > Options > AddOns, then expand BetterTransmog in the list on the left.
 - **A simpler version list.** "All versions" in the What's new window is now one plain list.
 - **Wider outfit preview.** You can now change the width of the preview in the Outfits window.
   - It also gets wider by itself when you make the window tall, so it no longer turns long and thin.

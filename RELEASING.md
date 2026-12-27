@@ -60,8 +60,8 @@ On top of the checks for every addon, which are in the skill:
       ADDON_ACTION_FORBIDDEN / BLOCKED).
 - [ ] Minimap button: left-click outfits, right-click settings, Shift-click what's new, drag works.
       The Addon Compartment entry works the same.
-- [ ] Esc > Options > AddOns > BetterTransmog opens; searching "transmog" / "outfit" / "zoom" finds
-      the settings.
+- [ ] Esc > Options > AddOns > BetterTransmog opens, with the pages Transmog window, Collections
+      window, Dressing room and Search below it; searching "transmog" / "outfit" / "zoom" / "color" finds settings on every page.
 - [ ] With **BetterWardrobe**: no overlapping buttons; its tabs reflow when resizing; its UI toggle works; Items, Sets, Extra Sets and Custom Sets show our page controls (centered, no second page box or first/last buttons); its Items Filter menu has "Show missing" and it works; one color button per tab (ours) that also filters its Sets and Extra Sets tabs, and its own button is back with "Color search" off.
 - [ ] With **Plumber**: with "Outfit Collection: Quick Access" on, log in: one chat line, it is off and greyed out in `/plumber` with the reason; no help button at the NPC. Turn off "Enhance": it can be turned on again; turn "Enhance" back on: off again, asks for a reload.
 - [ ] With **BlizzMove**: one chat note; BlizzMove no longer moves the transmog window (and one note each for the Collections window and the dressing room).

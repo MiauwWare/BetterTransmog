@@ -146,6 +146,14 @@ move it.
 **Esc > Options > AddOns > BetterTransmog**, or right-click the minimap button. Most features can be turned off
 there, and the Options search box finds every setting. Settings are saved for your whole account.
 
+Expand BetterTransmog in the list on the left to see its pages:
+
+- **BetterTransmog** itself: the Outfits window, the minimap button, window positions, and what's new
+- **Transmog window**: resizing, the character preview, missing appearances and collected counts
+- **Collections window**: resizing, and missing appearances (WoW Forever)
+- **Dressing room**: resizing, and the "Copy transmog" buttons
+- **Search**: color search and icon search
+
 ## Works with
 
 - **BetterWardrobe (Better Wardrobe and Transmog)**: both work together, without overlapping buttons. Its tabs grow with
