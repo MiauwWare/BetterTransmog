@@ -35,8 +35,8 @@ On top of the checks for every addon, which are in the skill:
       narrowest window. A swatch filters the grid; "Match my outfit", "Exact color..." and right-click > "Find
       similar colors" work; right-clicking the button shows everything again.
 - [ ] Collections window, both clients: drag the title bar on any tab; on Appearances drag the bottom-right corner: more
-      columns and rows. Switch to Mounts and back: Blizzard's size there, yours on Appearances, the tab buttons do not
-      move. Close and reopen, `/reload`, `/btm reset`. In combat: no move or resize, no ADDON_ACTION_BLOCKED, toys still work.
+      columns and rows. Switch to Mounts and back: Blizzard's size there, yours on Appearances, the top-left corner does
+      not move. Close and reopen, `/reload`, `/btm reset`. In combat: no move or resize, no ADDON_ACTION_BLOCKED, toys still work.
 - [ ] Appearances > Items there: page number, first/last page, mouse wheel, search, slot buttons, weapon types, class filter,
       weapon enchants, tooltips, right-click > favorite, clicking an appearance link in chat goes to its page. The color
       button works on Items and Sets. Forever: "Show missing" in the Filter menu. Turning "Enhance the Collections window"

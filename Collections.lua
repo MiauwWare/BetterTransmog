@@ -3,8 +3,8 @@
 --
 --   * One position for all tabs. Only Appearances has a size of its own: the other tabs are laid out for
 --     Blizzard's size, so they get that back when you switch.
---   * The size changes away from the tab buttons (bottom edge on Retail, right side on WoW Forever), so those
---     stay under the mouse while you click through them. What we remember is that corner of the window.
+--   * The top-left corner is the fixed point: it stays where it is on every tab, and it is what we remember. The
+--     window grows and shrinks to the right and down, the same way the resize grip works.
 --   * The grid that fills the bigger window is in CollectionsGrid.lua.
 --
 -- COMBAT: the window holds protected buttons (toys, heirlooms), so in combat addons may not move or resize it.
@@ -23,11 +23,11 @@ local SCREEN_MARGIN = 16
 
 local journal, wardrobe     -- CollectionsJournal, WardrobeCollectionFrame (its Appearances tab)
 local baseW, baseH          -- Blizzard's size
-local sideTabs, corner      -- tabs on the right side? The corner next to the tabs: "TOPRIGHT" or "BOTTOMLEFT"
+local sideTabs              -- tabs on the right side (WoW Forever)? Else at the bottom
 local tabsW, tabsH = 0, 0   -- how far the tabs stick out on the right / at the bottom
 local managed = false       -- our handles are on and the window is ours to place
-local pinned                -- { x, y }: the corner, in UIParent units, once the player moved it. nil: Blizzard's spot
-local blizzard              -- { x, y }: where that corner is when Blizzard places the window
+local pinned                -- { left, top } in UIParent units, once the player moved it. nil: Blizzard's spot
+local blizzard              -- { left, top }: where Blizzard places the window
 local before = {}           -- state to restore when turned off
 local moving, sizing = false, false
 local dragHandle, grip, resetButton
@@ -63,50 +63,36 @@ local function WantedSize()
     return ns.Clamp(saved.width, baseW, maxW), ns.Clamp(saved.height, baseH, maxH)
 end
 
--- Where the corner is now, in UIParent units.
-local function ReadCorner()
-    local left, bottom, width, height = journal:GetRect()
-    if not left then return nil end
+-- Where the top-left corner is now, in UIParent units.
+local function ReadSpot()
+    local left, top = journal:GetLeft(), journal:GetTop()
+    if not (left and top) then return nil end
     local scale = journal:GetScale()
-    if sideTabs then return { x = (left + width) * scale, y = (bottom + height) * scale } end
-    return { x = left * scale, y = bottom * scale }
+    return { left = left * scale, top = top * scale }
 end
 
+-- (Blizzard's anchor is TOPLEFT to TOPLEFT.)
 local function IsOurAnchor()
     local point, relativeTo, relativePoint = journal:GetPoint(1)
-    return point == corner and relativeTo == UIParent and relativePoint == "BOTTOMLEFT"
+    return point == "TOPLEFT" and relativeTo == UIParent and relativePoint == "BOTTOMLEFT"
 end
 
--- Blizzard hangs the window by its top-left corner: from there, where our corner is at Blizzard's size.
-local function ReadBlizzardSpot()
-    local left, top = journal:GetLeft(), journal:GetTop()
-    if not (left and top) then return end
-    local scale = journal:GetScale()
-    if sideTabs then
-        blizzard = { x = (left + baseW) * scale, y = top * scale }
-    else
-        blizzard = { x = left * scale, y = (top - baseH) * scale }
-    end
-end
-
--- Puts the corner at `spot`, moved over as far as needed to keep the window and its tabs on the screen.
+-- Puts the top-left corner at `spot`, moved over as far as needed to keep the window and its tabs on the screen.
+-- `spot` itself stays as it is: a smaller tab goes back to it.
 local function Place(spot)
     local scale = journal:GetScale()
     local width, height = journal:GetWidth() * scale, journal:GetHeight() * scale
-    local left = sideTabs and spot.x - width or spot.x
-    local bottom = sideTabs and spot.y - height or spot.y
-    left = math.max(0, math.min(left, UIParent:GetWidth() - width - tabsW * scale))
-    bottom = math.max(tabsH * scale, math.min(bottom, UIParent:GetHeight() - height))
+    local left = math.max(0, math.min(spot.left, UIParent:GetWidth() - width - tabsW * scale))
+    local top = math.min(UIParent:GetHeight(), math.max(spot.top, height + tabsH * scale))
     journal:ClearAllPoints()
-    journal:SetPoint(corner, UIParent, "BOTTOMLEFT", (sideTabs and left + width or left) / scale,
-        (sideTabs and bottom + height or bottom) / scale)
+    journal:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left / scale, top / scale)
 end
 
 -- Brings size and position to what they should be. Called for every change that may matter; it does nothing in
 -- combat (PLAYER_REGEN_ENABLED calls it again).
 local function Apply()
     if not managed or moving or sizing or not journal:IsShown() or InCombatLockdown() then return end
-    if not IsOurAnchor() then ReadBlizzardSpot() end
+    if not IsOurAnchor() then blizzard = ReadSpot() or blizzard end
     local width, height = WantedSize()
     local oldW, oldH = journal:GetSize()
     if math.abs(width - oldW) > 0.5 or math.abs(height - oldH) > 0.5 then journal:SetSize(width, height) end
@@ -155,16 +141,32 @@ function Collections.MakeRoom()
     end
 end
 
+-- v3.5.0-beta1 saved the corner next to the tabs (x, y): top right with side tabs, else bottom left. Moves that to the
+-- top-left corner the window has on Appearances.
+local function ConvertOldPosition(saved)
+    if saved.x and saved.y and not (saved.left and saved.top) then
+        local scale = journal:GetScale()
+        local maxW, maxH = MaxSize()
+        if sideTabs then
+            saved.left, saved.top = saved.x - ns.Clamp(saved.width or baseW, baseW, maxW) * scale, saved.y
+        else
+            saved.left, saved.top = saved.x, saved.y + ns.Clamp(saved.height or baseH, baseH, maxH) * scale
+        end
+    end
+    saved.x, saved.y = nil, nil
+end
+
 local function LoadPosition()
     local saved = ns.db.collectionsWindow
-    pinned = ns.db.rememberPosition and saved.x and saved.y and { x = saved.x, y = saved.y } or nil
+    ConvertOldPosition(saved)
+    pinned = ns.db.rememberPosition and saved.left and saved.top and { left = saved.left, top = saved.top } or nil
 end
 
 -- The player let go of the window: keep that spot.
 local function SavePosition()
-    pinned = ReadCorner()
+    pinned = ReadSpot()
     if not pinned then return end
-    ns.db.collectionsWindow.x, ns.db.collectionsWindow.y = pinned.x, pinned.y
+    ns.db.collectionsWindow.left, ns.db.collectionsWindow.top = pinned.left, pinned.top
     Place(pinned)
     UpdateResetButton()
 end
@@ -311,7 +313,6 @@ ns.OnAddOnLoaded(Compat.COLLECTIONS_ADDON, function()
     journal, wardrobe = CollectionsJournal, WardrobeCollectionFrame
     baseW, baseH = journal:GetSize()
     sideTabs = Compat.HasCollectionsSideTabs()
-    corner = sideTabs and "TOPRIGHT" or "BOTTOMLEFT"
     local tabs = journal.TabContainer
     if sideTabs then tabsW = tabs and tabs:GetWidth() or 55 else tabsH = tabs and tabs:GetHeight() or 34 end
 

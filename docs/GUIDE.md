@@ -65,7 +65,7 @@ On the Appearances tab of the game's Collections window:
 
 - **Move it**: drag the title bar. This works on every tab, and all tabs share one position.
 - **Resize it**: drag the bottom-right corner. The grid gets as many columns and rows as fit. The other tabs (mounts,
-  pets, toys, ...) keep Blizzard's size; the window changes size away from the tab buttons, so those stay put.
+  pets, toys, ...) keep Blizzard's size; the window's top-left corner stays where it is when you switch.
 - **Reset it**: the round arrow in the title bar puts size and position back to normal. It is there once you changed something.
 - **Pages**: scroll with the mouse wheel, click the page number under the grid to type one, or use the first and last page
   buttons.

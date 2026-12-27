@@ -66,7 +66,7 @@ row). Write the name exactly like that.
    weapon enchants are never filtered, an empty result says so.
 12. **Collections window** (setting "Enhance the Collections window", default on): movable on all tabs with one remembered
    position; **only the Appearances tab is resizable**, with its own remembered size, the other tabs get Blizzard's
-   size back; the tab buttons never move under the mouse. Appearances > Items gets more columns and rows, our page
+   size back; the window's top-left corner stays in place on every tab (the user's wish, 2026-12-27). Appearances > Items gets more columns and rows, our page
    controls and color search (Sets: color search in its list). "Show missing" there on Forever only: Retail's own
    filter menu has "Not Collected". **Armor types**: any combination of cloth, leather, mail, plate and "cosmetic and other"
    on the armor slots, saved per class; no choice = all. The mouse wheel turns the pages.
@@ -249,9 +249,10 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 
 ## Collections window (Collections.lua, CollectionsGrid.lua)
 
-- What is remembered is the corner next to the tab buttons (`BOTTOMLEFT` on Retail, tabs below; `TOPRIGHT` on Forever, tabs
-  on the right: `Compat.HasCollectionsSideTabs`), so the size changes away from them. Never moved and at Blizzard's size:
-  Blizzard's own anchor is left alone. Re-applied after `ShowUIPanel`/`HideUIPanel`/`UpdateUIPanelPositions`.
+- The top-left corner is the fixed point, and what is remembered. v3.5.0-beta1 held the corner next to the tab buttons instead
+  (top right on Forever, bottom left on Retail) to keep them under the mouse: dropped, because the whole window jumped
+  sideways when leaving a big Appearances tab. `ConvertOldPosition` moves positions saved by that beta (`x`, `y`).
+- Never moved and at Blizzard's size: Blizzard's own anchor is left alone. Re-applied after `ShowUIPanel`/`HideUIPanel`/`UpdateUIPanelPositions`.
 - "On Appearances" = Blizzard's `WardrobeCollectionFrame` is shown. BetterWardrobe hides it and shows its own frame: Blizzard's
   size and none of our tools there.
 - Blizzard's grid is 18 fixed models filled page by page, so the grid is **ours**: cards from `WardrobeItemsModelTemplate`
@@ -385,7 +386,7 @@ Shared state lives on the addon namespace `ns`; `_G.BetterTransmog` is a public 
 `BetterTransmogAccountDB` (account-wide):
 - Settings: `enhanceWindow`, `rememberPosition`, `previewWidth`, `extendedZoom`, `linkButton`, `copyTransmog`, `iconSearch`, `showMissingItems`, `showMissingSets`, `collectedCounts`, `colorSearch`, `enhanceCollections`, `showMissingCollections`, `enhanceDressingRoom`, `showMinimap`, `showWhatsNew`.
 - UI state (no settings row): `colorCloseness` (slider in the color popup), `outfitListCollapsed`, `minimapAngle`, `window` (`left`, `top`, `width`,
-  `height`), `collectionsWindow` (`x`, `y` = the corner next to its tabs, `width`, `height` = Appearances only), `armorTypes` (`[class ID]` = chosen types, no entry = all), `dressingRoom` (`left`, `top`, `full`/`small` = size per form), `outfitsWindow` (incl. `previewWidth` = last dragged width, fitted to the height on use; `preview` = panel open; `nil` counts as open, only `false` keeps it closed), `outfitOrder` (`[UnitGUID("player")]` =
+  `height`), `collectionsWindow` (`left`, `top`, `width`, `height` = Appearances only), `armorTypes` (`[class ID]` = chosen types, no entry = all), `dressingRoom` (`left`, `top`, `full`/`small` = size per form), `outfitsWindow` (incl. `previewWidth` = last dragged width, fitted to the height on use; `preview` = panel open; `nil` counts as open, only `false` keeps it closed), `outfitOrder` (`[UnitGUID("player")]` =
   list of outfitIDs; outfits not in it follow in Blizzard's order), `outfitPreviewZoom` (`[UnitGUID("player")]` = camera distance of the Outfits window's preview, saved on hide/logout), `changelogWindow`, `lastSeenVersion`, `blizzMoveHandled`, `blizzMoveCollections`, `blizzMoveDressingRoom`, `whatsNewTurnedOn` (`showWhatsNew` was turned on once for existing players: `TurnOnWhatsNew` in Core.lua).
 - v2 migration (`MigrateV2` in Core.lua, runs while v2 keys exist, then deletes them):
   `TransmogFrame.CharacterPreviewFrameWidth` → `previewWidth`, `TransmogFrame.RestoreFramePosition` →

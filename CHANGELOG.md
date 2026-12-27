@@ -9,7 +9,7 @@
   ![A bigger Collections window](https://raw.githubusercontent.com/MiauwWare/BetterTransmog/main/media/whats-new/a-bigger-collections-window.jpg)
 
   - The grid gets more columns and rows as the window grows. Scroll to turn the pages, click the page number to jump to one, or use the new first and last page buttons.
-  - The size only counts for Appearances. Mounts, pets, toys and the other tabs keep their own size, and the tab buttons stay where they are.
+  - The size only counts for Appearances. Mounts, pets, toys and the other tabs keep their own size, and the window's top-left corner stays in place when you switch.
   - Size and position are remembered. The round arrow in the title bar puts everything back to normal.
   - During combat the window can't be moved or resized.
   - You can turn this off with "Enhance the Collections window" in the settings.

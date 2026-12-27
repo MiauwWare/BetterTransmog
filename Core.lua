@@ -35,7 +35,7 @@ ns.DEFAULTS = {
     minimapAngle = 225,       -- degrees around the minimap
     showWhatsNew = true,      -- open the What's new window once after an update (off: a chat line)
     window = {},              -- transmog window: left, top (UIParent coordinates), width, height
-    collectionsWindow = {},   -- Collections window: x, y (UIParent coordinates of the corner next to its tabs), width, height (Appearances only)
+    collectionsWindow = {},   -- Collections window: left, top (UIParent coordinates), width, height (Appearances only)
     dressingRoom = {},        -- dressing room: left, top (UIParent coordinates), full / small = { width, height } (its two forms)
     armorTypes = {},          -- Collections window: [class ID] = { cloth, leather, mail, plate, other = true }; no entry = all
     outfitsWindow = {},       -- Outfits window: point, relPoint, x, y, height, previewWidth, preview (panel open; nil = open)
