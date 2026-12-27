@@ -34,4 +34,6 @@ minimap button for the Outfits window. Settings: `/btm settings`.
 - [What's new](https://github.com/MiauwWare/BetterTransmog/blob/main/CHANGELOG.md): the changes in every version
 - [Bugs and ideas](https://github.com/MiauwWare/BetterTransmog/issues): please let me know
 
+<a href="https://ko-fi.com/miauwware"><img src="https://storage.ko-fi.com/cdn/kofi2.png?v=3" alt="Support me on Ko-fi" height="36"></a>
+
 Made with love by Miauwware (pookie).
