@@ -1,17 +1,23 @@
 # BetterTransmog — project spec for AI assistants
 
-World of Warcraft addon for **Forever** and **Retail**, one TOC and one zip
-(`## Interface: 120107, 16001`). Forever runs the modern client with the same outfit-based transmog UI
-as Retail (`Blizzard_Transmog`, `C_TransmogOutfitInfo`, `TransmogFrame`); the frame tree and APIs are the
-same on both. No external libraries; plain Lua/XML + Blizzard API.
+World of Warcraft addon for **WoW Forever** and **Retail**, one TOC and one zip. Forever has the same outfit-based transmog
+UI as Retail (`Blizzard_Transmog`, `C_TransmogOutfitInfo`, `TransmogFrame`); the frame tree and APIs are the same on both.
 Optional integrations: **BetterWardrobe**, **BlizzMove**, **Plumber** (see `Integrations.lua`).
+
+What holds for all of Miauwware's addons (code rules, text, testing, which skill to use) is in the `AGENTS.md` of the
+AddOns folder. This file has only what is specific to BetterTransmog.
+
+Repository: https://github.com/MiauwWare/BetterTransmog. CurseForge project **1419088**, Wago **O67DDgK3**.
+
+**Never tag or push a release, and never push to `main`, without the user's explicit go-ahead for that version** (a beta
+too). The steps are in the `wow-addon-release` skill, what is special here in [RELEASING.md](RELEASING.md).
 
 Version 3 is a rebuild from scratch of v2 (which used LibRu, LibDBIcon and a module system). v3 keeps
 v2's features except the "outfit swap mode" that repurposed Blizzard's transmog window (replaced by the
-Outfits window). Repository: https://github.com/MiauwWare/BetterTransmog — CurseForge `1419088`, Wago `O67DDgK3`.
+Outfits window).
 
-Author / credit: **Miauwware (pookie)** — "Made with love by Miauwware (pookie)" must stay in the TOC
-(`## Author`, `## Notes`) and the settings page (last row). Write the name exactly like that.
+The credit here is "Made with love by **Miauwware (pookie)**", in the TOC (`## Author`, `## Notes`) and in the settings page (last
+row). Write the name exactly like that.
 
 ## What it does (user requirements — do not regress)
 
@@ -301,27 +307,22 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 
 ## Performance rules
 
-- Zero work while idle: no OnUpdate, no tickers. (Exceptions only while the user interacts: minimap
-  button, preview width handle and Outfits row-reorder ghost OnUpdate while dragging, and the icon search while it runs (4 ms per frame) (the grid reflows
-  only on column/row changes during the drag, exactly on release); the Outfits window listens to its
-  events only while shown.)
+- What may run, only while the user does something: OnUpdate of the minimap button, the preview width handle and the Outfits
+  row-reorder ghost while dragging (the grid reflows only on column/row changes during the drag, exactly on release), and the
+  icon search while it runs (4 ms per frame). The Outfits window listens to its events only while shown.
 - Nothing is built at load except the event frame and the settings category. Transmog hooks are
   installed when `Blizzard_Transmog` loads (`ns.OnTransmogLoaded`); the minimap button at
   `PLAYER_LOGIN` (if enabled); the Outfits and What's new windows on first open.
 - Grid reflow is coalesced to once per frame and only re-lays out when the result would change
   (re-laying out reloads every model on the page).
-- Changelog data is wrapped in `ns.GetChangelogData()` (built on first open); the window renders only
-  what it shows, from pooled regions.
 
 ## Color data (`BetterTransmog_Colors`, tools/colors)
 
 - **Our own data**, computed from the game's models and textures by `tools/colors/make_colors.py`; never use another
   addon's color data. Load-on-demand companion addon in this repo; `.pkgmeta` `move-folders` makes it a top-level
-  folder in the zip. In dev, `AddOns/BetterTransmog_Colors` must be a junction to `BetterTransmog/BetterTransmog_Colors`
-  (`mklink /J`). Its `## Interface:` line must match the main TOC's.
+  folder in the zip. In dev, `BetterTransmog_Colors` in the AddOns folder is a junction to it.
 - One file per client: Retail and Forever share almost no appearance IDs (ItemAppearance.ID = `visualID`).
-  Regenerate both after a game patch with new items (needs both clients installed; numpy; a few minutes):
-  `python tools/colors/make_colors.py --install "d:/World of Warcraft" --product wow` (and `wowf`).
+  Regenerate both after a game patch with new items (needs both clients installed): RELEASING.md > Game data.
 - Pipeline: ItemAppearance → ItemDisplayInfo → body textures (ItemDisplayInfoMaterialRes, weighted by body area and
   alpha) + model textures (ItemDisplayInfoModelMatRes; the M2's own triangles say which texture parts show and how
   much; set models are cut down to the slot's geosets) → clustered in OKLab, at most 3 colors with shares. The tables
@@ -332,13 +333,11 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 
 ## Multi-client design
 
-- **`Compat.lua` is the only file that knows which client it runs on** (`flavor`/`isRetail`/`isForever`/
-  `interface`, addon API, secret values, outfit API availability, restrictions, `CanLinkOutfits`,
-  `SetResizeBounds`). Other files ask it; they never test `WOW_PROJECT_ID` or the build.
-- Detect by **capability**, not version. A missing API turns its feature off silently.
+- `ns.Compat` has `flavor`/`isRetail`/`isForever`/`interface`, addon API, secret values, outfit API availability, restrictions,
+  `CanLinkOutfits` and `SetResizeBounds`. A missing API turns its feature off silently.
 - `DressUpFrameLinkingSupported` is defined by Blizzard_Transmog per client family; only ask after it loads.
-- Adding a client: its interface number on the TOC line, Compat branch if needed, the CI check in
-  `release.yml`, and RELEASING.md > Supported clients.
+- Adding a client: its interface number in all three TOCs, a Compat branch if needed, its own data, and "A new kind of client"
+  in the `wow-addon-patch` skill.
 
 ## Files
 
@@ -363,20 +362,16 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
 | `Extras.lua` | Extended zoom (`ns.HookExtendedZoom`, `ns.RefreshZoom`; keeps Blizzard's starting zoom distance, re-applied after the scene's reset button), Link outfit button (`ns.UpdateLinkButton`), title-bar settings cog. |
 | `IconPicker.lua` | Search box, quick filters, category menus and icon tooltips in every icon popup of the game (see Icon picker). |
 | `IconWords.lua` | Its data: similar words, categories, which names are spells (`ns.IconWords`). |
-| `BetterTransmog_Icons/` | Load-on-demand addon with the icon names, loaded by the first search, category or icon hover (`.pkgmeta` `move-folders` makes it a top-level folder in the zip; in dev, junction `AddOns/BetterTransmog_Icons` to it). Same `## Interface` line as the main TOC. |
+| `BetterTransmog_Icons/` | Load-on-demand addon with the icon names, loaded by the first search, category or icon hover (`.pkgmeta` `move-folders` makes it a top-level folder in the zip; in dev, junction `AddOns/BetterTransmog_Icons` to it). |
 | `Integrations.lua` | BlizzMove hand-off (once per window: `db.blizzMoveHandled`, `db.blizzMoveCollections`, `db.blizzMoveDressingRoom`); Plumber lock (`ns.UpdatePlumberLock`): while "Enhance" is on, its `TransmogOutfitSelect` module is turned off in `PlumberDB` at `PLAYER_LOGIN` (chat line) and greyed out in its settings panel via the module's own `getOverrideState`/`descriptionFunc`; why BetterWardrobe needs no code. |
 | `OutfitPreview.lua` | Outfits window's collapsible preview (`ns.OutfitPreview`: `Attach/SetShown/IsOpen/Select/GetPreviewedID/GetLink`); a `PanningModelSceneMixinTemplate` scene with Blizzard's transmog scene 290, built on first open. Uses `ns.Layout.FitBackground` and `ns.HookExtendedZoom`. |
 | `Outfits.lua` | Outfits window (`ns.ShowOutfits/ToggleOutfits`): `DefaultPanelFlatTemplate` (classic template fallback), list column 300 px drawn like Blizzard's outfit list (`transmog-outfit-*` atlases: spell-frame icon + card rows, dark column, divider lines; color fallbacks when an atlas is missing), Blizzard's `MinimalScrollBar` via `ScrollUtil.InitScrollFrameWithScrollBar` shown only while the list overflows (wheel-only fallback), grows by the preview's width while it is open. Resize grip: own `OnUpdate` while dragged (not `StartSizing`), height only with the preview closed; with it open also the preview's width, kept at 0.5–0.9 × the window height and at least 330 (`Preview.FitWidth`). |
 | `CopyTransmog.lua` | Copy another player's transmog (`ns.CopyTransmog.Start(unit, guid)`, `ns.CopyTargetTransmog`, `ns.UpdateCopyButton`): unit menu entries, inspect window button (created when `Blizzard_InspectUI` loads), inspect request (one at a time, 5 s timeout), dressing room (undress, put on, retry pieces that return `DataPending`). |
 | `Minimap.lua` | Minimap button (`ns.UpdateMinimapButton`) + `BetterTransmog_OnAddonCompartment*` globals. |
-| `ChangelogData.lua` | **GENERATED** from `CHANGELOG.md` by `tools/make_changelog.py`. Never edit by hand. |
-| `Changelog.lua` | What's new window (`ns.ShowChangelog/ToggleChangelog`): one line per change, details (and picture) on click, everything since the player's last version merged after an update; "All versions" is one flat list, newest first; the same file in all of Miauwware's addons except `COMMAND`; after an update the window opens once, or one chat line if `showWhatsNew` is off (default **on**; turned on once for existing players by `TurnOnWhatsNew` in Core.lua, never again after that). |
 | `Settings.xml` / `Settings.lua` | Credit row template, settings category, copy-link popup, `ns.OpenSettings`. |
-| `media/logo.blp` | In-game icon (`## IconTexture`, minimap button). Shipped. |
-| `README.md` | Short on purpose: what it is, one line per main feature, links. Only changes for a big new feature. Not the place for details. |
-| `docs/GUIDE.md` | How every feature, command and setting works **now**. Update it when behavior changes. Not shipped. |
-| `art/` | Screenshots for the CurseForge page. Not shipped. |
-| `.pkgmeta`, `.github/workflows/release.yml`, `CHANGELOG.md`, `RELEASING.md` | Packaging/release (how-to: `RELEASING.md`). |
+| `media/logo.blp` | In-game icon (`## IconTexture`, minimap button). Not drawn by a script like the other addons' logos. |
+| `art/` | Screenshots for the CurseForge page. |
+| `tools/WhatsNewShots.lua` | Takes the pictures of the What's new window in the game (`/btm shots`): RELEASING.md > Pictures. |
 
 Shared state lives on the addon namespace `ns`; `_G.BetterTransmog` is a public handle (`AddColorData`, for the data addon).
 
@@ -386,55 +381,14 @@ Shared state lives on the addon namespace `ns`; `_G.BetterTransmog` is a public 
 - Settings: `enhanceWindow`, `rememberPosition`, `previewWidth`, `extendedZoom`, `linkButton`, `copyTransmog`, `iconSearch`, `showMissingItems`, `showMissingSets`, `collectedCounts`, `colorSearch`, `enhanceCollections`, `showMissingCollections`, `enhanceDressingRoom`, `showMinimap`, `showWhatsNew`.
 - UI state (no settings row): `colorCloseness` (slider in the color popup), `outfitListCollapsed`, `minimapAngle`, `window` (`left`, `top`, `width`,
   `height`), `collectionsWindow` (`x`, `y` = the corner next to its tabs, `width`, `height` = Appearances only), `armorTypes` (`[class ID]` = chosen types, no entry = all), `dressingRoom` (`left`, `top`, `full`/`small` = size per form), `outfitsWindow` (incl. `previewWidth` = last dragged width, fitted to the height on use; `preview` = panel open; `nil` counts as open, only `false` keeps it closed), `outfitOrder` (`[UnitGUID("player")]` =
-  list of outfitIDs; outfits not in it follow in Blizzard's order), `outfitPreviewZoom` (`[UnitGUID("player")]` = camera distance of the Outfits window's preview, saved on hide/logout), `changelogWindow`, `lastSeenVersion`, `blizzMoveHandled`, `blizzMoveCollections`, `blizzMoveDressingRoom`, `whatsNewTurnedOn`.
+  list of outfitIDs; outfits not in it follow in Blizzard's order), `outfitPreviewZoom` (`[UnitGUID("player")]` = camera distance of the Outfits window's preview, saved on hide/logout), `changelogWindow`, `lastSeenVersion`, `blizzMoveHandled`, `blizzMoveCollections`, `blizzMoveDressingRoom`, `whatsNewTurnedOn` (`showWhatsNew` was turned on once for existing players: `TurnOnWhatsNew` in Core.lua).
 - v2 migration (`MigrateV2` in Core.lua, runs while v2 keys exist, then deletes them):
   `TransmogFrame.CharacterPreviewFrameWidth` → `previewWidth`, `TransmogFrame.RestoreFramePosition` →
   `rememberPosition`, `MinimapButton.Hidden` → `showMinimap`, `MinimapButton.minimapPos` → `minimapAngle`,
   `LastChangeLogVersion` → `lastSeenVersion`. v2 sizes/positions are dropped on purpose.
-- New settings: add to `ns.DEFAULTS` (Core.lua) and a `Proxy(...)` row in Settings.lua.
 
 ## Slash commands
 
 `/btm` or `/bettertransmog` → Outfits window (also `outfits`) · `copy` (target's transmog) · `settings` · `changelog` · `reset` (size/position
 of the transmog window, Collections window and dressing room) · `help`. `/bt` was dropped after v3.0.0 (Bartender uses it).
 `/rl` reloads the UI, only registered when no other addon owns `/rl` at login.
-
-## Releasing (CurseForge + Wago)
-
-**Follow [RELEASING.md](RELEASING.md)**. Pushing a release tag publishes to all players: never tag or
-push a release, and never push to `main`, without the user's explicit go-ahead for that version. Beta tags (`vX.Y.Z-beta1`)
-go to testers only (RELEASING.md > Beta versions for testers) and need the same go-ahead.
-
-### Changelog (single source: `CHANGELOG.md`)
-
-Feeds CurseForge/Wago (`.pkgmeta` manual-changelog) and the in-game What's new window via the generated
-`ChangelogData.lua`. Write notes for players, in the supported Markdown subset (see the script's
-docstring): `## vX.Y.Z (date)`, `### New/Improved/Fixed/Removed`, `-` bullets (2-space nesting),
-paragraphs, `**bold**`, `` `code` ``. The script adds the picture links below the notes itself; never write them by hand, and never
-move or rename a released picture in `media/whats-new/` (CurseForge loads them from the main branch). New work goes under `## Unreleased`. Always regenerate
-after editing (`python tools/make_changelog.py`).
-
-**Make it look as nice as it can (user requirement, for every note and every release):**
-
-1. Every note under New has a fitting icon in `tools/whats_new_icons.json`, not the same one as its neighbors (`--check` fails without
-   one). Icon IDs and names: `BetterTransmog_Icons/IconNames.lua`.
-2. **Before a release or a beta**, go through all its notes: wherever a player would like to see it, the note gets a picture.
-   First update the screenshot process for what changed (`tools/WhatsNewShots.lua`: a shot per new feature, and fix the shots
-   of anything that looks different now), then take the pictures in game and look at every one of them.
-3. `python tools/make_changelog.py` lists the New notes that still have no picture. Only leave one out if there is nothing to see.
-
-Each note is one line in the window: `- **Name.** One short sentence.` Everything after that sentence, and nested
-bullets, show when the player opens the line; end them with `Where: ...`. Pictures are optional:
-`media/whats-new/<name-in-lower-case-with-dashes>.jpg`, 512x256 or 1024x512; icons for new features: `tools/whats_new_icons.json`.
-`/btm shots` (dev checkouts only: `tools/WhatsNewShots.lua`, between `#@do-not-package@` markers in the TOC) sets up each
-feature and takes its screenshot (once with the transmog window open, once with the Collections window);
-`tools/whats_new_pictures.py` cuts the pictures out. `/btm since v3.3.0` shows the window as after an update from that version.
-
-## Conventions
-
-- Guard APIs that might not exist on this client. Language-server warnings on guarded fallbacks and on
-  Blizzard globals (`CreateSettingsButtonInitializer`, `TransmogFrame`, …) are expected.
-- Chat output via `ns.Print`. Only edit inside `BetterTransmog/` (the AddOns folder holds third-party addons).
-- Blizzard UI source for both clients: https://github.com/Gethe/wow-ui-source (branch `live` for Retail,
-  `forever` for WoW Forever). Check frame keys/anchors there before relying on them.
-- Testing is manual in game (`/reload`), on **both** clients before a release (RELEASING.md step 3).

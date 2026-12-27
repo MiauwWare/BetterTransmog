@@ -18,11 +18,12 @@ short sentence, details in nested bullets, the last one "Where: ...". "- **Name*
 without a name is shown as plain text.
 
 Pictures and icons go by the name in lower case with dashes ("Search by color" -> search-by-color):
-    media/whats-new/<name>.jpg      shown in the opened row (tools/whats_new_pictures.py makes them)
+    media/whats-new/<name>.jpg      shown in the opened row
     tools/whats_new_icons.json      {"<name>": <the icon's file ID>}, for rows under New
-Every note under New in the newest version needs an icon: without one, --check fails. A picture is wanted wherever
-there is something to see; this script lists the notes that have none. It also puts the picture below its note in CHANGELOG.md, for CurseForge and GitHub: never
-write picture links by hand. They point at the main branch, so don't move or rename pictures that were released.
+Every note under New in the newest version needs an icon: without one, --check fails. A picture is for notes that
+get clearer with one; this script lists the ones that have none. It also puts the picture below its note in
+CHANGELOG.md, for CurseForge and GitHub: never write picture links by hand. They point at the main branch, so don't
+move or rename pictures that were released.
 
 Supported Markdown (keep notes to this subset):
     # Title                     ignored
@@ -338,7 +339,7 @@ def main():
 
     no_picture = without_media(releases, "picture")
     if no_picture:
-        print("New notes without a picture (is there something to see?): " + ", ".join(no_picture))
+        print("New notes without a picture (would one make them clearer?): " + ", ".join(no_picture))
     if pictured != markdown:
         SRC.write_bytes((pictured.replace("\n", "\r\n") if "\r\n" in raw else pictured).encode("utf-8"))
         print("Added pictures to CHANGELOG.md.")

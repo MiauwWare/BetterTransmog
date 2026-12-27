@@ -7,8 +7,8 @@
 --   /btm since v3.3.0    the What's new window, as after an update from that version
 --
 -- Each shot sets up its feature, takes a normal game screenshot and remembers which part of the screen
--- to cut out (ns.db.devShots, written to disk by the reload at the end). Then run
--- `python tools/whats_new_pictures.py`, which makes media/whats-new/<name>.jpg.
+-- to cut out (ns.db.devShots, written to disk by the reload at the end). whats_new_pictures.py of the
+-- wow-addon-changelog skill then makes media/whats-new/<name>.jpg.
 --
 -- This drives Blizzard's windows from addon code, which taints them: that is why it ends with a
 -- reload. Never copy anything from here into the addon.
