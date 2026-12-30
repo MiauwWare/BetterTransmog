@@ -43,11 +43,27 @@ end
 local TEXT = "Buy me a coffee!"
 ns.SUPPORT_LABEL = "|TInterface\\AddOns\\" .. ADDON .. "\\media\\kofi:20:20|t " .. TEXT
 
--- The button on the settings page. command: like "/abc kofi"
-function ns.CreateSupportButton(command)
-    local row = CreateSettingsButtonInitializer("Enjoying " .. ADDON .. "?", TEXT, function() ns.ShowSupport() end,
-        "Shows the link to my Ko-fi page, to open in your browser. Also: " .. command .. ".", true)
-    row:AddSearchTags("Ko-fi")
-    row:GetData().buttonText = ns.SUPPORT_LABEL -- only now: the search would also find the path of the picture
+-- A row with a button on the settings page. searchWords: more words the Options search finds it by.
+-- Never CreateSettingsButtonInitializer(..., true): that writes the search words from our code, and then every search in
+-- the Options is tainted: "ADDON_ACTION_FORBIDDEN ... IsUserOAuthed()" as soon as Blizzard's Discord button is found.
+-- Blizzard adds the name of a setting to the search words itself, without taint. So the row gets a setting that does
+-- nothing, named after those words, only while it is made.
+local function Always() return true end
+local function Nothing() end
+
+function ns.CreateSettingsButton(category, name, buttonText, onClick, tooltip, searchWords)
+    local words = name .. " " .. (searchWords or buttonText)
+    local data = { name = name, buttonText = buttonText, buttonClick = onClick, tooltip = tooltip }
+    data.setting = Settings.RegisterProxySetting(category, ADDON .. "_Button_" .. name, Settings.VarType.Boolean, words,
+        true, Always, Nothing)
+    local row = Settings.CreateSettingInitializer("SettingButtonControlTemplate", data)
+    data.setting = nil -- else the row shows the search words as its name
     return row
+end
+
+-- The Ko-fi button on the settings page. command: like "/abc kofi"
+function ns.CreateSupportButton(category, command)
+    return ns.CreateSettingsButton(category, "Enjoying " .. ADDON .. "?", ns.SUPPORT_LABEL, function() ns.ShowSupport() end,
+        "Shows the link to my Ko-fi page, to open in your browser. Also: " .. command .. ".",
+        TEXT .. " Ko-fi") -- (not the label: the search would also find the path of the picture)
 end
