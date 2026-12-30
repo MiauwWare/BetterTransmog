@@ -6,6 +6,14 @@ local _, ns = ...
 -- Newest first. Items: name (may be missing), line (its one sentence), more (details), icon, picture.
 function ns.GetChangelogData()
 	return {
+		{ version = "v3.5.1", date = "2026-12-30",
+			sections = {
+				{ title = "Fixed", items = {
+					{ name = "Searching in the game's options", line = "No more error that blames BetterTransmog for a blocked action.", more = {
+						"It showed up when the search in Esc > Options also found the game's Discord setting.",
+					} },
+				} },
+			} },
 		{ version = "v3.5.0", date = "2026-12-28",
 			sections = {
 				{ title = "New", items = {

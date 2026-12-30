@@ -75,7 +75,7 @@ local function BuildSettings()
     end
 
     local function Button(name, buttonText, onClick, tooltip)
-        layout:AddInitializer(CreateSettingsButtonInitializer(name, buttonText, onClick, tooltip, true))
+        layout:AddInitializer(ns.CreateSettingsButton(category, name, buttonText, onClick, tooltip))
     end
 
     -- Main page: General -----------------------------------------------------
@@ -217,7 +217,7 @@ local function BuildSettings()
     -- About ------------------------------------------------------------------
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("About"))
 
-    layout:AddInitializer(ns.CreateSupportButton("/btm kofi"))
+    layout:AddInitializer(ns.CreateSupportButton(category, "/btm kofi"))
 
     -- Credit -----------------------------------------------------------------
     layout:AddInitializer(Settings.CreateElementInitializer("BetterTransmogTextRowTemplate",

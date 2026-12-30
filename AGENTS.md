@@ -177,6 +177,10 @@ v2's worst bug was a taint error from opening Blizzard's transmog window from ad
   re-shows the Items one and its OnHide resets the filter and closes the color picker. Its two Sets tabs are watched by
   `ns.Grid` as kinds `bwSets`/`bwExtraSets`, so features for `sets` (missing sets) skip them. Its Collections tab is untouched.
 - Settings rows: custom row templates inherit no Blizzard row template/mixin and declare no XML scripts.
+- Settings buttons only through `ns.CreateSettingsButton` (Support.lua), never `CreateSettingsButtonInitializer(..., true)`
+  or `AddSearchTags`. v3.5.0 did that: our own code wrote the rows' search words, so any search in the Options was tainted, and
+  Blizzard's Discord button failed when it was found (`ADDON_ACTION_FORBIDDEN`, `IsUserOAuthed()`; a player's report on
+  CurseForge, 2026-12). Fixed in v3.5.1, seen in the game on 2026-12-30.
 
 ## Window sessions (Window.lua)
 
